@@ -8,7 +8,7 @@ window.Builder = (() => {
     const spec = r.spec; let step = r.progress.step; const saved = r.progress.saved || {};
     const lvl = 4 - spec.level;
     host.innerHTML = `
-      <div class="kicker"><b>${esc(spec.title)}</b><span>Guidance</span><span class="lvl">${[1, 2, 3].map(i => `<i class="${i <= lvl ? 'on' : ''}"></i>`).join('')}</span></div>
+      <div class="kicker"><b>${esc(node.title || spec.title)}</b><span>Guidance</span><span class="lvl">${[1, 2, 3].map(i => `<i class="${i <= lvl ? 'on' : ''}"></i>`).join('')}</span></div>
       <div class="probbox" style="margin-top:12px">${tx(spec.problem)}<span class="ref">${esc(spec.ref)}</span></div>
       <div class="fig" style="max-width:520px;margin:16px 0">${FIG.path(spec.figure)}</div>
       <div id="steps"></div>`;
