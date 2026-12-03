@@ -199,6 +199,8 @@ table.t td{padding:8px 12px;border-bottom:1px solid var(--rule)}
 .wk .wl{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin-bottom:6px}
 .eqg{display:grid;grid-template-columns:max-content max-content 1fr;column-gap:10px;row-gap:4px;align-items:baseline;font-size:17px}
 .eqg .eql{text-align:right}.eqg .eqe{text-align:center}
+.eqg .stg{grid-column:1/-1;font-style:italic;font-size:15px;color:var(--ink2);margin-top:8px}.eqg .stg:first-child{margin-top:0}
+.walkfig{max-width:480px;margin:0 0 12px}.walkfig svg{width:100%;height:auto;display:block}
 .wk.ans{background:rgba(47,125,79,.1);border-color:rgba(47,125,79,.4)}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* ---------- upload ---------- */
