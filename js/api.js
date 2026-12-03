@@ -12,6 +12,7 @@ window.API = (() => {
     }
     if (err) return { ok: false, error: 'network', msg: 'No connection to the lesson server. Check your internet and try again.' };
     if (out && out.error === 'session') { lost(); }
+    if (out && out.error === 'dup' && action !== 'login') { lost(out.msg); }
     if (out && out.error === 'closed' && action !== 'login') { closedF(out.msg); }
     return out;
   }
