@@ -1,0 +1,1 @@
+window.CFG={API_URL:'https://script.google.com/macros/s/AKfycbyAGKT8VcL3pwCJPlz6Bsc29kkqlexDQugvy2d2jkrryC9VL2fd8H_oPrrSJ9TfW5mq/exec',CLIENT_ID:'27789473261-rehmu3o5tgrnh62sogkpcorussu3nnp6.apps.googleusercontent.com'};
