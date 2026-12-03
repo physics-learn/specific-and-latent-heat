@@ -159,7 +159,7 @@ const CONTENT = (() => {
        <p>Write the mass in kilograms once at the start and reuse it, because the mass is the same in every stage.</p>`, { fig: 'stair', ask: 'a.p3.stair' }),
     S('p3.short', 'p3', 'Shorter paths, same method',
       'Not every problem uses the whole staircase. Count only the stages the path actually crosses.',
-      `<table class="t"><tr><th>Path</th><th>Stages</th></tr>
+      `<table class="t paths"><tr><th>Path</th><th>Stages</th></tr>
         <tr><td>Ice at 0 °C to warm water</td><td>melt, then warm</td></tr><tr><td>Cold water to steam at 100 °C</td><td>warm, then boil</td></tr>
         <tr><td>Ice below 0 °C to water below 100 °C</td><td>warm, melt, warm</td></tr><tr><td>Liquid to vapor at its boiling point</td><td>warm, then vaporize</td></tr></table>
        <p>If a path starts or ends partway along a slanted stage, ΔT is the temperature difference you actually travel, not the width of the whole stage.</p>`, { ask: 'a.p3.short' }),

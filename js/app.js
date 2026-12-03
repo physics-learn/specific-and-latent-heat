@@ -4,7 +4,7 @@ window.App = (() => {
   const LESSON = CONTENT.lesson, REVIEW = CONTENT.review;
   const PARTS = { R: ['Refresher', 'Heat and specific heat'], p1: ['Part 1', 'When the temperature stops rising'], p2: ['Part 2', 'Latent heat'], p3: ['Part 3', 'Heating curves and the staircase'], p4: ['Part 4', 'Solving, step by step'], p5: ['Part 5', 'Exercises on paper'] };
   const idxOf = id => LESSON.findIndex(n => n.id === id);
-  const S = { student: null, st: null, strikes: 0, viol: 0, idleMs: 600000, maxStrikes: 3, seed: '', cur: null, timers: [], hb: null, authMsg: '' };
+  const S = { student: null, st: null, strikes: 0, viol: 0, idleMs: 600000, maxStrikes: 3, seed: '', cur: null, timers: [], hb: null, authMsg: '', admin: false };
   const root = () => $('#app');
   const clearTimers = () => { S.timers.forEach(clearInterval); S.timers = []; };
   const every = (f, ms) => { const t = setInterval(f, ms); S.timers.push(t); return t; };
@@ -94,6 +94,8 @@ window.App = (() => {
   function begin(r) {
     API.setToken(r.token); localStorage.setItem('heat_token', r.token);
     S.student = r.student; S.st = r.state; S.strikes = r.strikes || 0; S.viol = r.violTotal || 0; S.idleMs = r.idleMs || 600000; S.maxStrikes = r.maxStrikes || 3; S.seed = r.student.email;
+    S.admin = !!r.admin;   // set by the server only, for the teacher's verified Google account
+    if (S.admin) { Guard.disable(); clearInterval(S.hb); shell(); return viewHome(); }
     Guard.enable({ idleMs: S.idleMs, warnMs: 60000, onStrike: onStrike, onIdleWarn: idleWarn, onIdle: () => signOut('idle'), onSuspect: (t, d) => API.call('violation', { type: t, detail: d, count: false }) });
     Guard.watermark(S.student.email);
     clearInterval(S.hb); S.hb = setInterval(heartbeat, 30000);
@@ -177,7 +179,7 @@ window.App = (() => {
   }
   function go(id, pre) {
     const i = idxOf(id); if (i < 0) return viewHome();
-    if (i > S.st.u) { toast('That part is still locked.', true); return; }
+    if (i > S.st.u && !S.admin) { toast('That part is still locked.', true); return; }
     const n = LESSON[i]; S.cur = n;
     if (n.kind === 'screen') return viewScreen(n, i, pre);
     if (n.kind === 'builder') return viewBuilder(n, i);
@@ -203,14 +205,14 @@ window.App = (() => {
     S.cur = null; const u = S.st.u;
     const groups = {}; LESSON.forEach((n, i) => { (groups[n.part] = groups[n.part] || []).push([n, i]); });
     let html = `<div class="wrap wide"><div class="kicker"><b>Lesson map</b><span>${esc(S.student.section)}</span></div><h2 style="margin:10px 0 6px">Your lesson, stage by stage</h2>
-      <p class="note">Finished parts can be revisited any time. Locked parts open as you pass the one before.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="resume">${u >= LESSON.length ? 'See summary' : 'Continue where I left off'}</button></div>`;
+      <p class="note">${S.admin ? 'Admin view: every part is open. Nothing you do here is saved to the records.' : 'Finished parts can be revisited any time. Locked parts open as you pass the one before.'}</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="resume">${S.admin ? 'Start from the first screen' : u >= LESSON.length ? 'See summary' : 'Continue where I left off'}</button></div>`;
     html += `<div class="parthead">${PARTS.R[0]} · ${PARTS.R[1]} <span class="note">(optional, not graded)</span></div><div class="map">` + REVIEW.map((n, k) => `<button class="mrow" data-r="${k}"><span class="s">${k + 1}</span><span class="tt"><small>refresher</small>${tx(n.title)}</span><span class="sc"></span></button>`).join('') + '</div>';
     ['p1', 'p2', 'p3', 'p4', 'p5'].forEach(pk => {
       html += `<div class="parthead">${PARTS[pk][0]} · ${PARTS[pk][1]}</div><div class="map">`;
       (groups[pk] || []).forEach(([n, i]) => {
         const done = i < u || (n.kind === 'check' && S.st.checks[n.id] && S.st.checks[n.id].masteryPassed);
-        const cur = i === u && !done, locked = i > u;
+        const cur = !S.admin && i === u && !done, locked = !S.admin && i > u;
         const ck = n.kind === 'check' ? S.st.checks[n.id] : null;
         const sc = ck && ck.attempts.length ? fmtScore(ck.best) + ' / 10' : '';
         html += `<button class="mrow ${done ? 'done' : ''} ${cur ? 'cur' : ''}" data-id="${n.id}" ${locked ? 'disabled' : ''}><span class="s">${done ? '✓' : (i + 1)}</span><span class="tt"><small>${n.kind}</small>${esc(nodeTitle(n))}</span><span class="sc">${sc}</span></button>`;
@@ -258,6 +260,7 @@ window.App = (() => {
     $('#sn').onclick = () => (i + 1 < items.length ? viewStudy(i + 1) : viewStudyList());
   }
   function viewDone() {
+    if (S.admin) return viewHome();
     S.cur = null;
     const rows = ['cc1', 'cc2', 'cc3', 'cc4'].map(id => { const c = S.st.checks[id]; return `<tr><td>${CC[id].title}</td><td>${CC[id].sub}</td><td>${c && c.attempts.length ? fmtScore(c.best) + ' / 10' : '–'}</td></tr>`; }).join('');
     const total = ['cc1', 'cc2', 'cc3', 'cc4'].reduce((a, id) => a + ((S.st.checks[id] && S.st.checks[id].best) || 0), 0);
@@ -307,9 +310,9 @@ window.App = (() => {
       <div class="${n.fig ? 'grid2 fig' : ''}"><div class="body">${n.body}</div>${n.fig ? `<div>${figureHTML(n.fig)}</div>` : ''}</div>
       <div id="askhost"></div></div></div>`);
     bindFigure(n.fig);
-    if (n.ask) mountAsk(n, 'askhost', ok => { askOk = ok; update(); }, done);
+    if (n.ask) mountAsk(n, 'askhost', ok => { askOk = ok; update(); }, done && !S.admin);
     let waited = 0, extra = 0;
-    const prev = i > 0 && LESSON[i - 1].kind === 'screen' ? LESSON[i - 1] : null;
+    const prev = i > 0 && (S.admin || LESSON[i - 1].kind === 'screen') ? LESSON[i - 1] : null;
     setDock(`<button class="btn ghost sm" id="back" ${prev ? '' : 'disabled'}>Back</button><div class="lbl" id="lbl"></div><div class="meter"><i id="mt"></i></div><button class="btn" id="next" disabled>Continue</button>`);
     $('#back').onclick = () => prev && go(prev.id);
     function update() {
@@ -338,7 +341,7 @@ window.App = (() => {
       document.getElementById(hostId + 'r').onclick = () => mountAsk(n, hostId, onResult, false);
       return;
     }
-    host.innerHTML = `<section class="asking"><header><span>Question</span><span>${n.part === 'R' ? 'not graded' : 'answer correctly to continue'}</span></header><div class="in"><div id="${hostId}w"></div><div class="fbh"></div><div style="margin-top:14px"><button class="btn sm" id="${hostId}b" disabled>Check my answer</button></div></div></section>`;
+    host.innerHTML = `<section class="asking"><header><span>Question</span><span>${n.part === 'R' ? 'not graded' : S.admin ? 'optional in admin view' : 'answer correctly to continue'}</span></header><div class="in"><div id="${hostId}w"></div><div class="fbh"></div><div style="margin-top:14px"><button class="btn sm" id="${hostId}b" disabled>Check my answer</button></div></div></section>`;
     const w = Widgets.render(item, document.getElementById(hostId + 'w'), { seed: S.seed, onChange: () => { document.getElementById(hostId + 'b').disabled = !w.has(); } });
     const btn = document.getElementById(hostId + 'b'), fb = host.querySelector('.fbh');
     btn.onclick = async () => {
@@ -378,15 +381,16 @@ window.App = (() => {
     const isDone = first.done;
     await Builder.mount($('#bhost'), n, { seed: S.seed, toast, onDone: async () => {
       await refreshState();
-      $('#bnext').innerHTML = `<div class="callout"><b>Problem complete.</b> You built every step yourself.</div><button class="btn" id="bn" style="margin-top:12px">Continue</button>`;
+      $('#bnext').innerHTML = `<div class="callout">${S.admin ? '<b>Admin view.</b> Every step is shown solved.' : '<b>Problem complete.</b> You built every step yourself.'}</div><button class="btn" id="bn" style="margin-top:12px">Continue</button>`;
       $('#bn').onclick = () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id));
-      $('#bn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!S.admin) $('#bn').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } });
   }
 
   /* ---------- concept checks (timed, one at a time) ---------- */
   async function viewCheck(n, resume) {
     S.cur = n;
+    if (S.admin) return viewAdminCheck(n);
     if (resume) { const r = await API.call('checkState'); if (r.ok && r.active) return runner(n, r.cur, r.mode); if (r.finished) { await refreshState(); return finished(n, r); } }
     const r = await API.call('checkInfo', { checkId: n.id });
     if (!r.ok) return viewHome();
@@ -407,6 +411,21 @@ window.App = (() => {
     if (st.masteryPassed && st.concluded) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
     else if (!st.concluded) { delayBtn(add(st.attempts.length ? 'Start second attempt' : 'Start attempt 1', () => startCheck(n, 'graded')), st.attempts.length ? 6 : 10, st.attempts.length ? 'Start second attempt' : 'Start attempt 1'); if (st.attempts.length) add('Skip the second attempt and see the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
     else add('Go to the Mastery Pass', () => viewMastery(n));
+    add('Back to the map', viewHome, true);
+  }
+  // Admin view of a Concept Check: what students read, then all five questions with the answers. No timer, nothing recorded.
+  async function viewAdminCheck(n) {
+    const r = await API.call('adminCheck', { checkId: n.id });
+    if (!r.ok) { toast(r.msg || 'Could not load this check.', true); return viewHome(); }
+    const c = CC[n.id], i = idxOf(n.id);
+    main(`<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>Admin view</span></div><h2>${esc(c.sub)}</h2>
+      <div class="mono">What students see before the Concept Check</div>${rulesCard(false)}
+      <div class="mono">What students see before the Mastery Pass (same five questions)</div>${rulesCard(true)}${DIFF_NOTE}${MASTERY_NOTE}
+      ${c.base.map((id, k) => { const it = Widgets.BYID[id], a = r.reveal[id]; return `<div class="card"><div class="mono">Question ${k + 1} of ${c.base.length} · ${it.limit} s</div><div id="adq${k}"></div><div class="rev"><div class="mono">Answer</div><div class="ans">${Widgets.describeKey(it, a.key)}</div><div class="note">${tx(a.why)}</div></div></div>`; }).join('')}
+      <div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div></div></div>`);
+    c.base.forEach((id, k) => { Widgets.render(Widgets.BYID[id], $('#adq' + k), { seed: S.seed + k, stage: false }).lock(); });
+    const acts = $('#acts'); const add = (t, f, ghost) => { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); };
+    add('Continue', () => (i + 1 >= LESSON.length ? viewHome() : go(LESSON[i + 1].id)));
     add('Back to the map', viewHome, true);
   }
   function rulesCard(mastery) {
@@ -524,6 +543,7 @@ window.App = (() => {
     if (!first.ok) { toast(first.msg || 'Locked.', true); return viewHome(); }
     const up = S.st.upload || {}; const ex = up.ex || {}; const loc = {}; const locked = !!up.submittedAt;
     const MAXB = 10 * 1024 * 1024; let fileInfo = up.file || null;
+    const viewOnly = locked || S.admin;
         let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${PARTS.p5[0]}</b><span>${PARTS.p5[1]}</span></div><h2>Solve these on paper, then upload one PDF</h2>
       <p class="lede">Now it is your turn. Write the full solution of both exercises by hand: Given, Required, Solution and Answer, with units on every line. Scan or photograph every page, then combine them into <b>one single PDF file</b> with Exercise 1 first and Exercise 2 after it.</p>`;
     n.exercises.forEach((e, k) => {
@@ -534,8 +554,8 @@ window.App = (() => {
     html += `<section class="ex" id="ex_file"><header><span>Your PDF</span><span class="st" id="st_file"></span></header><div class="in">
       <ul class="note" style="padding-left:1.2em;margin:0 0 12px"><li>Upload <b>one PDF file only</b>: all your scanned or photographed handwritten pages for both exercises, in order.</li><li>The file must be a <b>PDF</b> and <b>not larger than 10 MB</b>. Other file types and larger files are rejected.</li><li>Uploading again before you submit replaces the earlier file.</li></ul>
       <div id="fileinfo" class="mono"></div>
-      ${locked ? '' : '<button class="btn" id="pick">Choose PDF file</button><input type="file" accept="application/pdf,.pdf" id="fi_pdf" class="hidden">'}</div></section>`;
-    html += `<div class="card ink"><p style="margin:0 0 10px" id="subtxt"></p>${locked ? '' : '<p class="note" style="margin:0 0 10px"><b>Warning:</b> once you submit, your PDF is locked and cannot be edited anymore.</p>'}${locked ? '' : '<button class="btn big" id="sub" disabled>Submit my PDF</button>'}</div></div></div>`;
+      ${viewOnly ? '' : '<button class="btn" id="pick">Choose PDF file</button><input type="file" accept="application/pdf,.pdf" id="fi_pdf" class="hidden">'}</div></section>`;
+    html += `<div class="card ink"><p style="margin:0 0 10px" id="subtxt"></p>${viewOnly ? '' : '<p class="note" style="margin:0 0 10px"><b>Warning:</b> once you submit, your PDF is locked and cannot be edited anymore.</p>'}${viewOnly ? '' : '<button class="btn big" id="sub" disabled>Submit my PDF</button>'}</div>${S.admin ? '<button class="btn ghost" id="admmap">Back to the map</button>' : ''}</div></div>`;
     main(html);
     const sizeTxt = b => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
     function showFile() {
@@ -544,12 +564,14 @@ window.App = (() => {
     }
     function refresh() {
       showFile();
+      if (S.admin) { $('#subtxt').textContent = 'Admin view: uploading and submitting are turned off.'; return; }
       if (locked) { $('#subtxt').textContent = 'Submitted ' + up.submittedAt + '. Your submission can no longer be edited.'; return; }
       const ok = !!fileInfo;
       $('#sub').disabled = !ok;
       $('#subtxt').textContent = ok ? 'Everything is ready. Submit when you are happy with your PDF.' : 'Upload one PDF to be able to submit.';
     }
     refresh();
+    if (S.admin) { $('#admmap').onclick = viewHome; return; }
     if (locked) { document.querySelectorAll('.ex input').forEach(x => { x.disabled = true; }); return; }
     $('#pick').onclick = () => $('#fi_pdf').click();
     $('#fi_pdf').onchange = async (ev) => {
