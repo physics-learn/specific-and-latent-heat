@@ -406,8 +406,8 @@ window.App = (() => {
     else delayBtn(add('Start the mastery pass', () => startCheck(n, 'mastery')), 8, 'Start the mastery pass');
     add('Back to the map', viewHome, true);
   }
-  const DIFF_TABLE = `<div class="card"><p style="margin:0"><b>Concept Check attempt:</b> it is graded, so it earns your score, and you get two attempts with your best one counting. <b>Mastery Pass:</b> it is not scored and only unlocks the next part, and you must answer all 5 questions correctly, with new questions on every try.</p></div>`;
-  const MASTERY_NOTE = `<div class="must"><b>Mastery pass required</b>To open the next part you must answer <b>all 5 questions correctly</b> in the mastery pass. It has the same format and the same time limits as your graded attempts, with fresh questions. Its score is not recorded and never replaces your best score. If any answer is wrong, you can try again with new questions as many times as you need.</div>`;
+  const DIFF_TABLE = `<div class="card"><p style="margin:0"><b>Concept Check attempt:</b> it is graded, so it earns your score, and you get two attempts with your best one counting. <b>Mastery Pass:</b> it is not scored and only unlocks the next part, and you must answer all 5 questions correctly.</p></div>`;
+  const MASTERY_NOTE = `<div class="must"><b>Mastery pass required</b>To open the next part you must answer <b>all 5 questions correctly</b> in the mastery pass. It has the same format and the same time limits as your graded attempts. Its score is not recorded and never replaces your best score. If any answer is wrong, you can try again as many times as you need.</div>`;
   function delayBtn(b, secs, label) {
     b.disabled = true; let left = secs; const upd = () => { b.textContent = left > 0 ? label + ' (' + left + ' s)' : label; }; upd();
     const t = every(() => { left--; if (left <= 0) { clearInterval(t); b.disabled = false; } upd(); }, 1000);
@@ -475,7 +475,7 @@ window.App = (() => {
       const flags = r.perItem || {};
       if (r.passed) html += `<div class="score" style="color:var(--ok)">Passed</div><p class="lead" style="font-family:var(--serif);font-size:22px">Every answer correct. The next part is open.</p><div id="acts"></div>`;
       else {
-        html += `<div class="score">${Object.values(flags).filter(Boolean).length}<small> / 5 correct</small></div><p class="lead" style="font-family:var(--serif);font-size:22px">Not all correct yet. You need <b>all 5 correct</b> to open the next part. Re-read the parts below, then try again with fresh questions.</p>`;
+        html += `<div class="score">${Object.values(flags).filter(Boolean).length}<small> / 5 correct</small></div><p class="lead" style="font-family:var(--serif);font-size:22px">Not all correct yet. You need <b>all 5 correct</b> to open the next part. Re-read the parts below, then try again.</p>`;
         html += `<div class="card">${Object.keys(flags).map(q => { const it = Widgets.BYID[q]; return `<div class="rev"><span class="st ${flags[q] ? 'ok' : 'no'}">${flags[q] ? 'Correct' : 'Not yet'}</span><div style="margin:4px 0">${tx((it.type === 'ar' ? it.assertion : (it.prompt || '').replace(/\{\d+\}/g, '____')))}</div>${flags[q] ? '' : `<button class="link" data-ref="${esc(it.ref)}">Re-read the part this comes from</button>`}</div>`; }).join('')}</div><div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
       }
     }
@@ -488,7 +488,7 @@ window.App = (() => {
       else if (r.perfect) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
       else delayBtn(add('Start the mastery pass', () => startCheck(n, 'mastery')), 8, 'Start the mastery pass');
     } else if (r.passed) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
-    else delayBtn(add('Try again with new questions', () => startCheck(n, 'mastery')), 5, 'Try again with new questions');
+    else delayBtn(add('Try again', () => startCheck(n, 'mastery')), 5, 'Try again');
     add('Back to the map', viewHome, true);
   }
 
