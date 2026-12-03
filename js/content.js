@@ -211,7 +211,7 @@ const CONTENT = (() => {
           ['Q<sub>3</sub>', 'm c<sub>ice</sub> ΔT', 'Stage 3: ice cools from 0°C to −8.00°C'], ['', '(0.0750 kg)(2090 J/(kg·°C))(−8.00 °C)'], ['', '−1,254.00 J'],
           ['Q<sub>total</sub>', 'Q<sub>1</sub> + Q<sub>2</sub> + Q<sub>3</sub>', '&nbsp;'], ['', '(−6,279.00 − 24,975.00 − 1,254.00) J'], ['', '−32,508.00 J']
         ],
-        answer: 'Q<sub>removed</sub> = 32,508.00 J' } }),
+        answer: 'Q<sub>removed</sub> = 32,508.00 J<div class="note" style="margin-top:8px">Note: The negative sign in −32,508.00 J means that heat is removed from the water. Since the symbol Q<sub>removed</sub> already says this, the sign is dropped to avoid redundancy.</div>' } }),
     { kind: 'check', id: 'cc4', part: 'p4' },
 
     // ---------- PART 5 ----------
