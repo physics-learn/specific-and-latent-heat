@@ -389,10 +389,10 @@ window.App = (() => {
     const c = CC[n.id], st = r.state || { attempts: [], concluded: false, masteryPassed: false, tries: 0 };
     const secs = (id => Widgets.BYID[id].limit)(c.base[0]);
     let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${esc(c.sub)}</span></div><h2>${esc(c.sub)}</h2>`;
-    html += `<div class="card ink"><p style="margin-top:0"><b>5 questions, 10 points.</b> One question at a time, each with its own countdown.</p><ul class="note" style="padding-left:1.2em;margin:0"><li>The clock keeps running if you switch tabs or refresh.</li><li>A question you do not lock in before time runs out scores zero.</li><li>Only correctness counts. Answering faster earns no extra points.</li></ul></div>${DIFF_TABLE}`;
+    html += rulesCard(false) + DIFF_TABLE;
     if (st.attempts.length) html += `<div class="card"><div class="mono">Your attempts</div>${st.attempts.map((a, k) => `<div style="margin-top:6px">Attempt ${k + 1}: <b>${fmtScore(a.score)} / 10</b></div>`).join('')}<div style="margin-top:6px" class="note">The higher attempt counts as your grade.</div></div>`;
     if (st.masteryPassed && st.concluded) html += `<div class="callout"><b>Mastery Pass complete.</b> The next part is open.</div>`;
-    else if (st.concluded) html += MASTERY_NOTE;
+    else if (st.concluded) html += `<div class="callout"><b>Your graded attempts are finished.</b> The Mastery Pass is the next step, and it has its own screen.</div>`;
     html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
     if (r.reveal) html += revealHTML(n, r.reveal);
     html += '</div></div>';
@@ -401,7 +401,29 @@ window.App = (() => {
     const i = idxOf(n.id);
     if (st.masteryPassed && st.concluded) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
     else if (!st.concluded) { delayBtn(add(st.attempts.length ? 'Start second attempt' : 'Start attempt 1', () => startCheck(n, 'graded')), st.attempts.length ? 6 : 10, st.attempts.length ? 'Start second attempt' : 'Start attempt 1'); if (st.attempts.length) add('Skip the second attempt and see the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
+    else add('Go to the Mastery Pass', () => viewMastery(n));
+    add('Back to the map', viewHome, true);
+  }
+  function rulesCard(mastery) {
+    return `<div class="card ink"><p style="margin-top:0"><b>${mastery ? '5 questions.' : '5 questions, 10 points.'}</b> One question at a time, each with its own countdown.</p><ul class="note" style="padding-left:1.2em;margin:0"><li>The clock keeps running if you switch tabs or refresh.</li><li>A question you do not lock in before time runs out scores zero.</li><li>${mastery ? 'Only correctness counts.' : 'Only correctness counts. Answering faster earns no extra points.'}</li></ul></div>`;
+  }
+  /* ---------- Mastery Pass (its own screen, separate from the Concept Check) ---------- */
+  async function viewMastery(n) {
+    S.cur = n;
+    const r = await API.call('checkInfo', { checkId: n.id });
+    if (!r.ok) return viewHome();
+    const c = CC[n.id], st = r.state || { attempts: [], concluded: false, masteryPassed: false, tries: 0 };
+    if (!st.concluded) return viewCheck(n);
+    const i = idxOf(n.id);
+    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>Mastery Pass</span></div><h2>Mastery Pass</h2>`;
+    html += rulesCard(true) + DIFF_TABLE;
+    html += st.masteryPassed ? `<div class="callout"><b>Mastery Pass complete.</b> The next part is open.</div>` : MASTERY_NOTE;
+    html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div></div></div>`;
+    main(html);
+    const acts = $('#acts'); const add = (t, f, ghost) => { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); return b; };
+    if (st.masteryPassed) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
     else delayBtn(add('Start the Mastery Pass', () => startCheck(n, 'mastery')), 8, 'Start the Mastery Pass');
+    add('Back to the Concept Check', () => viewCheck(n), true);
     add('Back to the map', viewHome, true);
   }
   const DIFF_TABLE = `<div class="card"><p style="margin:0"><b>Concept Check attempt:</b> it is graded, so it earns your score, and you get two attempts with your best one counting. <b>Mastery Pass:</b> it is not scored and only unlocks the next part, and you must answer all 5 questions correctly.</p></div>`;
@@ -466,7 +488,7 @@ window.App = (() => {
       html += `<div class="score">${fmtScore(r.score)}<small> / ${r.max}</small></div>`;
       if (r.perfect) html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Perfect. That counts as your Mastery Pass, so the next part is open.</p>`;
       else if (!r.concluded) html += `<p class="lead" style="font-family:var(--serif);font-size:22px">The correct answers stay hidden for now. Do you want a second attempt? The higher of your two scores is the one that counts.</p>`;
-      else html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Your best score is <b>${fmtScore(r.best)} / 10</b>. Study the answers below, then take the Mastery Pass.</p>${MASTERY_NOTE}`;
+      else html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Your best score is <b>${fmtScore(r.best)} / 10</b>. Study the answers below, then go on to the Mastery Pass, which has its own screen.</p>`;
       html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
       if (r.reveal) html += revealHTML(n, r.reveal);
     } else {
@@ -484,7 +506,7 @@ window.App = (() => {
     if (r.mode === 'graded') {
       if (!r.concluded) { delayBtn(add('Yes, second attempt', () => startCheck(n, 'graded')), 5, 'Yes, second attempt'); add('No, show me the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
       else if (r.perfect) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
-      else delayBtn(add('Start the Mastery Pass', () => startCheck(n, 'mastery')), 8, 'Start the Mastery Pass');
+      else add('Go to the Mastery Pass', () => viewMastery(n));
     } else if (r.passed) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
     else delayBtn(add('Try again', () => startCheck(n, 'mastery')), 5, 'Try again');
     add('Back to the map', viewHome, true);
