@@ -151,7 +151,7 @@ window.App = (() => {
   }
   function renderStrike() {
     document.querySelectorAll('.strike').forEach(el => {
-      el.className = 'strike' + (S.viol > 0 ? ' warn' : '');
+      el.className = 'strike ' + (S.viol > 0 ? 'warn' : 'hidden');
       el.innerHTML = `<span>VIOLATIONS</span><b>${Number(S.viol) || 0}</b>`;
     });
   }
