@@ -405,7 +405,7 @@ window.App = (() => {
     add('Back to the map', viewHome, true);
   }
   function rulesCard(mastery) {
-    return `<div class="card ink"><p style="margin-top:0"><b>${mastery ? '5 questions.' : '5 questions, 10 points.'}</b> One question at a time, each with its own countdown.</p><ul class="note" style="padding-left:1.2em;margin:0"><li>The clock keeps running if you switch tabs or refresh.</li><li>A question you do not lock in before time runs out scores zero.</li><li>${mastery ? 'Only correctness counts.' : 'Only correctness counts. Answering faster earns no extra points.'}</li>${mastery ? '' : '<li>You get two graded attempts, and your higher score counts.</li>'}</ul></div>`;
+    return `<div class="card ink"><p style="margin-top:0"><b>${mastery ? '5 questions.' : '5 questions, 10 points.'}</b> One question at a time, each with its own countdown.</p><ul class="note" style="padding-left:1.2em;margin:0"><li>The clock keeps running if you switch tabs or refresh.</li><li>A question you do not lock in before time runs out scores zero.</li><li>${mastery ? 'Only correctness counts.' : 'Only correctness counts. Answering faster earns no extra points.'}</li>${mastery ? '' : '<li>Each question is worth 2 points: a fully correct answer earns 2, anything else earns 0.</li><li>You get two graded attempts, and your higher score counts.</li>'}</ul></div>`;
   }
   /* ---------- Mastery Pass (its own screen, separate from the Concept Check) ---------- */
   async function viewMastery(n) {
@@ -434,7 +434,7 @@ window.App = (() => {
   }
   function revealHTML(n, reveal) {
     const ids = CC[n.id].base;
-    return `<div class="card"><div class="mono">Answers and explanations</div>${ids.map((id, k) => { const it = Widgets.BYID[id], r = reveal[id]; const stt = r.score == null ? '' : r.score >= .999 ? '<span class="st ok">Full marks</span>' : r.score > 0 ? '<span class="st no">Partly correct</span>' : '<span class="st no">Missed</span>';
+    return `<div class="card"><div class="mono">Answers and explanations</div>${ids.map((id, k) => { const it = Widgets.BYID[id], r = reveal[id]; const stt = r.score == null ? '' : r.score >= .999 ? '<span class="st ok">Correct</span>' : '<span class="st no">Missed</span>';
       const q = it.type === 'ar' ? tx(it.assertion) + '<br><i>Reason:</i> ' + tx(it.reason) : tx((it.prompt || '').replace(/\{\d+\}/g, '____'));
       return `<div class="rev">${stt}<div style="margin:4px 0">${k + 1}. ${q}</div><div class="ans">${Widgets.describeKey(it, r.key)}</div><div class="note">${tx(r.why)}</div></div>`; }).join('')}</div>`;
   }
