@@ -174,12 +174,44 @@ const CONTENT = (() => {
     S('p4.intro', 'p4', 'Now you solve, step by step',
       'In this part you build full solutions yourself, and the steps open one at a time.',
       `<p>Each step stays locked until the one before it is correct, so you always know your earlier work is sound. At the start the steps are heavily guided, and the guidance becomes lighter as you go.</p>
-       <p>You will solve three problems:</p>
-       <ol><li><b>Guided example 3</b>: every step is prompted.</li><li><b>Guided example 4</b>: fewer prompts, and the path runs in reverse.</li><li><b>Your turn</b>: numbers that belong only to you.</li></ol>
+       <p>You will solve two problems:</p>
+       <ol><li><b>Guided example 3</b>: every step is prompted.</li><li><b>Guided example 4</b>: fewer prompts, and the path runs in reverse.</li></ol>
        <p class="callout">Before any calculator work, decide for each stage whether the temperature is changing or fixed.</p>`, { ask: 'a.p4.rule' }),
     { kind: 'builder', id: 'p4.ge3', part: 'p4', builder: 'ge3', title: 'Guided example 3' },
+    // Worked solution shown after the guidance (no question, no timer). "after" names the step it follows.
+    S('p4.ge3sol', 'p4', 'Guided example 3: solution',
+      'The full solution, shown one line at a time. Compare each line with your own work.', '',
+      { after: 'p4.ge3', walk: {
+        problem: 'How much energy is required to change a 40.0-g ice cube from ice at −10.0°C to steam at 110°C?',
+        ref: 'Serway and Jewett, Physics for Scientists and Engineers, Chapter 19, Problem 10, Section 19.3.',
+        fig: 'ge3curve',
+        given: ['m = 0.0400 kg (40.0 g ÷ 1000)', 'T<sub>i</sub> = −10.0 °C', 'T<sub>f</sub> = 110 °C', 'c<sub>ice</sub> = 2090 J/(kg·°C)', 'L<sub>f</sub> = 3.33 × 10<sup>5</sup> J/kg', 'c<sub>w</sub> = 4186 J/(kg·°C)', 'L<sub>v</sub> = 2.26 × 10<sup>6</sup> J/kg', 'c<sub>s</sub> = 2010 J/(kg·°C)'],
+        required: 'Q<sub>total</sub> = ?',
+        rows: [
+          ['Q<sub>1</sub>', 'm c<sub>ice</sub> ΔT', 'Stage 1: ice warms from −10.0°C to 0°C'], ['', '(0.0400 kg)(2090 J/(kg·°C))(10.0 °C)'], ['', '836.00 J'],
+          ['Q<sub>2</sub>', 'm L<sub>f</sub>', 'Stage 2: ice melts at 0°C'], ['', '(0.0400 kg)(3.33 × 10<sup>5</sup> J/kg)'], ['', '13,320.00 J'],
+          ['Q<sub>3</sub>', 'm c<sub>w</sub> ΔT', 'Stage 3: water warms from 0°C to 100°C'], ['', '(0.0400 kg)(4186 J/(kg·°C))(100 °C)'], ['', '16,744.00 J'],
+          ['Q<sub>4</sub>', 'm L<sub>v</sub>', 'Stage 4: water boils at 100°C'], ['', '(0.0400 kg)(2.26 × 10<sup>6</sup> J/kg)'], ['', '90,400.00 J'],
+          ['Q<sub>5</sub>', 'm c<sub>s</sub> ΔT', 'Stage 5: steam warms from 100°C to 110°C'], ['', '(0.0400 kg)(2010 J/(kg·°C))(10.0 °C)'], ['', '804.00 J'],
+          ['Q<sub>total</sub>', 'Q<sub>1</sub> + Q<sub>2</sub> + Q<sub>3</sub> + Q<sub>4</sub> + Q<sub>5</sub>', '&nbsp;'], ['', '(836.00 + 13,320.00 + 16,744.00 + 90,400.00 + 804.00) J'], ['', '122,104.00 J']
+        ],
+        answer: 'Q<sub>total</sub> = 122,104.00 J' } }),
     { kind: 'builder', id: 'p4.ge4', part: 'p4', builder: 'ge4', title: 'Guided example 4' },
-    { kind: 'builder', id: 'p4.yt', part: 'p4', builder: 'yt', title: 'Your turn' },
+    S('p4.ge4sol', 'p4', 'Guided example 4: solution',
+      'The full solution, shown one line at a time. Watch the signs as heat leaves the water.', '',
+      { after: 'p4.ge4', walk: {
+        problem: 'An ice-cube tray is filled with 75.0 g of water. After the filled tray reaches an equilibrium temperature of 20.0°C, it is placed in a freezer set at −8.00°C to make ice cubes. Calculate the energy that must be removed from the water to make ice cubes at −8.00°C.',
+        ref: 'Serway and Jewett, Physics for Scientists and Engineers, Chapter 19, Problem 37 (part b), Section 19.3.',
+        fig: 'ge4curve',
+        given: ['m = 0.0750 kg (75.0 g ÷ 1000)', 'T<sub>i</sub> = 20.0 °C', 'T<sub>f</sub> = −8.00 °C', 'c<sub>w</sub> = 4186 J/(kg·°C)', 'L<sub>f</sub> = 3.33 × 10<sup>5</sup> J/kg', 'c<sub>ice</sub> = 2090 J/(kg·°C)'],
+        required: 'Q<sub>removed</sub> = ?',
+        rows: [
+          ['Q<sub>1</sub>', 'm c<sub>w</sub> ΔT', 'Stage 1: water cools from 20.0°C to 0°C'], ['', '(0.0750 kg)(4186 J/(kg·°C))(−20.0 °C)'], ['', '−6,279.00 J'],
+          ['Q<sub>2</sub>', '−m L<sub>f</sub>', 'Stage 2: water freezes at 0°C'], ['', '−(0.0750 kg)(3.33 × 10<sup>5</sup> J/kg)'], ['', '−24,975.00 J'],
+          ['Q<sub>3</sub>', 'm c<sub>ice</sub> ΔT', 'Stage 3: ice cools from 0°C to −8.00°C'], ['', '(0.0750 kg)(2090 J/(kg·°C))(−8.00 °C)'], ['', '−1,254.00 J'],
+          ['Q<sub>total</sub>', 'Q<sub>1</sub> + Q<sub>2</sub> + Q<sub>3</sub>', '&nbsp;'], ['', '(−6,279.00 − 24,975.00 − 1,254.00) J'], ['', '−32,508.00 J']
+        ],
+        answer: 'Q<sub>removed</sub> = 32,508.00 J' } }),
     { kind: 'check', id: 'cc4', part: 'p4' },
 
     // ---------- PART 5 ----------
