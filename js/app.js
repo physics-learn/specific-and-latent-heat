@@ -43,14 +43,11 @@ window.App = (() => {
   function viewAuth(extra) {
     Guard.disable(); clearTimers(); clearInterval(S.hb); document.body.classList.remove('locked'); document.body.classList.add('locked');
     root().innerHTML = `<div class="auth"><div class="auth-in">
-      <div class="kicker"><b>Physics 2</b><span>Heat in Systems</span></div>
+      <div class="kicker"><span>Heat in Systems</span></div>
       <h1>Specific heat and <i>latent</i> heat</h1>
-      <p class="lead">Your teacher has set this lesson up so you can learn it on your own, the way it would go if they were sitting beside you.</p>
       ${S.authMsg ? `<div class="callout" role="alert">${esc(S.authMsg)}</div>` : ''}
       <ul class="rules"><li><span>01</span>Sign in with your own Google account. Your progress is saved and you stay signed in until you sign out.</li>
-        <li><span>02</span>Copying, pasting, printing and screenshots are blocked. Each attempt is a strike. Three strikes sign you out; signing in again unlocks you.</li>
-        <li><span>03</span>Concept checks are timed, one question at a time. Only correctness counts, never speed.</li>
-        <li><span>04</span>After ten minutes without activity you are signed out for your own safety.</li></ul>
+        <li><span>02</span>Copying, pasting, printing and screenshots are blocked. Each attempt is a strike. Three strikes sign you out.</li></ul>
       <div id="gbox"></div></div></div>`;
     S.authMsg = '';
     if (CFG.DEV) { $('#gbox').innerHTML = `<div class="field"><span>Test sign-in (development only)</span><input id="devem" value="student@example.com"></div><div class="field"><span>Name</span><input id="devnm" value="Test Student"></div><button class="btn big" id="devgo">Sign in</button>`; $('#devgo').onclick = () => onCredential({ credential: 'dev:' + $('#devem').value + '|' + $('#devnm').value }); return; }
