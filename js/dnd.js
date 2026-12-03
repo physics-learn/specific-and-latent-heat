@@ -23,6 +23,25 @@ window.DnD = function (root, opts) {
     const t = el.closest('.tray'); if (t && root.contains(t)) return t;
     return null;
   }
+  // Auto-scroll while dragging: when the finger is near the top or bottom edge, scroll the page (or the check stage) so far targets can be reached.
+  function scroller() {
+    for (let el = root.parentElement; el && el !== document.body; el = el.parentElement) {
+      const o = getComputedStyle(el).overflowY; if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight + 1) return el;
+    }
+    return null;
+  }
+  function autoStep() {
+    const d = drag; if (!d || !d.moved) { return; }
+    const sc = scroller(), top = sc ? sc.getBoundingClientRect().top : 0, h = sc ? sc.clientHeight : window.innerHeight;
+    const zone = Math.min(110, h * 0.22), y = d.y - top; let v = 0;
+    if (y < zone + 56) v = -Math.ceil((1 - Math.max(0, y - 56) / zone) * 16 + 2);
+    else if (y > h - zone) v = Math.ceil((1 - (h - y) / zone) * 16 + 2);
+    if (v) {
+      if (sc) sc.scrollTop += v; else window.scrollBy(0, v);
+      clearOver(); const t = targetAt(d.x, d.y); if (t && t.classList.contains('slot')) t.classList.add('over');
+    }
+    d.raf = requestAnimationFrame(autoStep);
+  }
   function clearOver() { root.querySelectorAll('.slot.over').forEach(s => s.classList.remove('over')); }
   function onMove(e) {
     const d = drag; if (!d || (d.id != null && e.pointerId !== d.id)) return;
@@ -31,7 +50,8 @@ window.DnD = function (root, opts) {
       document.body.appendChild(g); d.ghost = g; d.chip.classList.add('drag');
     }
     if (d.moved) {
-      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px'; d.x = e.clientX; d.y = e.clientY;
+      if (!d.raf) d.raf = requestAnimationFrame(autoStep);
       clearOver(); const t = targetAt(e.clientX, e.clientY); if (t && t.classList.contains('slot')) t.classList.add('over');
     }
   }
@@ -39,7 +59,7 @@ window.DnD = function (root, opts) {
     const d = drag; if (!d) return; drag = null;
     document.removeEventListener('pointermove', onMove, true); document.removeEventListener('pointerup', onUp, true); document.removeEventListener('pointercancel', onCancel, true);
     window.removeEventListener('blur', onCancel); document.removeEventListener('visibilitychange', onCancel);
-    clearOver(); if (d.ghost) d.ghost.remove(); d.chip.classList.remove('drag');
+    if (d.raf) cancelAnimationFrame(d.raf); clearOver(); if (d.ghost) d.ghost.remove(); d.chip.classList.remove('drag');
     if (cancel || locked) return;
     if (d.moved) place(d.chip, targetAt(e.clientX, e.clientY));
     else { const chip = d.chip; if (sel === chip) { chip.classList.remove('sel'); sel = null; } else { if (sel) sel.classList.remove('sel'); sel = chip; chip.classList.add('sel'); } }
