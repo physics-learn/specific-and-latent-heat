@@ -429,7 +429,7 @@ window.App = (() => {
     const acts = $('#acts'); const add = (t, f, ghost) => { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); return b; };
     const i = idxOf(n.id);
     if (st.masteryPassed && st.concluded) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
-    else if (!st.concluded) { delayBtn(add(st.attempts.length ? 'Start second attempt' : 'Start attempt 1', () => startCheck(n, 'graded')), st.attempts.length ? 6 : 10, st.attempts.length ? 'Start second attempt' : 'Start attempt 1'); if (st.attempts.length) add('Skip the second attempt and see the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
+    else if (!st.concluded) { delayBtn(add(st.attempts.length ? 'Start second attempt' : 'Start attempt 1', () => startCheck(n, 'graded')), st.attempts.length ? 6 : 10, st.attempts.length ? 'Start second attempt' : 'Start attempt 1'); if (st.attempts.length) add('Skip the second attempt and see the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = place(x.state); viewCheck(n); } }, true); }
     else add('Go to the Mastery Pass', () => viewMastery(n));
     add('Back to the map', viewHome, true);
   }
@@ -549,7 +549,7 @@ window.App = (() => {
     document.querySelectorAll('[data-ref]').forEach(b => { b.onclick = () => openRef(b.dataset.ref); });
     const acts = $('#acts'); const add = (t, f, g) => { const b = document.createElement('button'); b.className = 'btn' + (g ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); return b; };
     if (r.mode === 'graded') {
-      if (!r.concluded) { delayBtn(add('Yes, second attempt', () => startCheck(n, 'graded')), 5, 'Yes, second attempt'); add('No, show me the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
+      if (!r.concluded) { delayBtn(add('Yes, second attempt', () => startCheck(n, 'graded')), 5, 'Yes, second attempt'); add('No, show me the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = place(x.state); viewCheck(n); } }, true); }
       else if (r.perfect) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
       else add('Go to the Mastery Pass', () => viewMastery(n));
     } else if (r.passed) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
