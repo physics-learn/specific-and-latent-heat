@@ -6,6 +6,18 @@ window.App = (() => {
   const idxOf = id => LESSON.findIndex(n => n.id === id);
   const S = { student: null, st: null, strikes: 0, viol: 0, idleMs: 600000, maxStrikes: 3, seed: '', cur: null, timers: [], hb: null, authMsg: '', admin: false };
   const root = () => $('#app');
+  // Saved progress keeps the server's original step numbering. This places it on the screens of this version of the lesson,
+  // so nobody's saved progress has to be renumbered. ("p4.yt" is the removed Your turn step.)
+  const SERVER_ORDER = LESSON.filter(n => !n.after).map(n => n.id);
+  SERVER_ORDER.splice(SERVER_ORDER.indexOf('p4.ge4') + 1, 0, 'p4.yt');
+  function place(st) {
+    const seen = st.seen || {};
+    let id = SERVER_ORDER[st.u];
+    if (id === 'p4.ge4' && !seen['p4.ge3sol']) id = 'p4.ge3sol';
+    if (id === 'p4.yt') id = 'p4.ge4sol';
+    st.u = id ? idxOf(id) : LESSON.length;
+    return st;
+  }
   const clearTimers = () => { S.timers.forEach(clearInterval); S.timers = []; };
   const every = (f, ms) => { const t = setInterval(f, ms); S.timers.push(t); return t; };
 
@@ -93,7 +105,7 @@ window.App = (() => {
   }
   function begin(r) {
     API.setToken(r.token); localStorage.setItem('heat_token', r.token);
-    S.student = r.student; S.st = r.state; S.strikes = r.strikes || 0; S.viol = r.violTotal || 0; S.idleMs = r.idleMs || 600000; S.maxStrikes = r.maxStrikes || 3; S.seed = r.student.email;
+    S.student = r.student; S.st = place(r.state); S.strikes = r.strikes || 0; S.viol = r.violTotal || 0; S.idleMs = r.idleMs || 600000; S.maxStrikes = r.maxStrikes || 3; S.seed = r.student.email;
     S.admin = !!r.admin;   // set by the server only, for the teacher's verified Google account
     if (S.admin) { Guard.disable(); clearInterval(S.hb); shell(); return viewHome(); }
     Guard.enable({ idleMs: S.idleMs, warnMs: 60000, onStrike: onStrike, onIdleWarn: idleWarn, onIdle: () => signOut('idle'), onSuspect: (t, d) => API.call('violation', { type: t, detail: d, count: false }) });
@@ -186,7 +198,7 @@ window.App = (() => {
     if (n.kind === 'check') return viewCheck(n);
     if (n.kind === 'upload') return viewUpload(n);
   }
-  async function refreshState() { const r = await API.call('resume'); if (r && r.ok) { S.st = r.state; S.strikes = r.strikes; S.viol = r.violTotal; renderCurve(); renderStrike(); } }
+  async function refreshState() { const r = await API.call('resume'); if (r && r.ok) { S.st = place(r.state); S.strikes = r.strikes; S.viol = r.violTotal; renderCurve(); renderStrike(); } }
   function nodeTitle(n) { return n.kind === 'check' ? CC[n.id].title + ': ' + CC[n.id].sub : n.title; }
 
   /* ---------- choice & home ---------- */
@@ -278,15 +290,20 @@ window.App = (() => {
   // A worked example is shown as units: all the givens together, the required, one solution row per equal sign (all rows share one aligned grid), then the answer.
   function walkUnits(w) {
     const u = [];
-    u.push(h => h.insertAdjacentHTML('beforeend', `<div class="wk"><b class="wl">Given</b><div class="eqg">${w.given.map(givenRow).join('')}</div></div>`));
+    u.push(h => h.insertAdjacentHTML('beforeend', `<div class="wk"><b class="wl">Given</b>${w.fig ? `<div class="walkfig">${FIG.render(w.fig)}</div>` : ''}<div class="eqg">${w.given.map(givenRow).join('')}</div></div>`));
     u.push(h => h.insertAdjacentHTML('beforeend', `<div class="wk"><b class="wl">Required</b><div>${w.required}</div></div>`));
     w.rows.forEach(r => u.push(h => {
       let g = h.querySelector('.sol .eqg');
       if (!g) { h.insertAdjacentHTML('beforeend', '<div class="wk sol"><b class="wl">Solution</b><div class="eqg"></div></div>'); g = h.querySelector('.sol .eqg'); }
-      g.insertAdjacentHTML('beforeend', eqRow(r[0], r[1]));
+      g.insertAdjacentHTML('beforeend', (r[2] ? `<span class="stg">${r[2]}</span>` : '') + eqRow(r[0], r[1]));
     }));
     u.push(h => h.insertAdjacentHTML('beforeend', `<div class="wk ans"><b class="wl">Answer</b><div>${w.answer}</div></div>`));
     return u;
+  }
+  function walkStepHTML(w) { return `<div class="probbox">${tx(w.problem)}<span class="ref">Reference: ${esc(w.ref)}</span></div><div class="walk" id="walk"></div><button class="btn sm" id="shw">Show the first line</button>`; }
+  function bindWalk(w, onAll) {
+    const U = walkUnits(w); let k = 0;
+    $('#shw').onclick = () => { U[k++]($('#walk')); $('#shw').textContent = k < U.length ? 'Show the next line' : 'All lines shown'; if (k >= U.length) { $('#shw').disabled = true; if (onAll) onAll(); } };
   }
   function walkAll(w) { const h = document.createElement('div'); walkUnits(w).forEach(f => f(h)); return h.innerHTML; }
   function figureHTML(key) { return `<div class="fig" id="figbox">${FIG.render(key)}<div class="cap">${esc(FIG.caps[key] || '')}</div></div>${key === 'roadmap' ? '<div class="stageinfo" id="stageinfo"><span class="note">Click a lettered piece of the curve.</span></div>' : ''}`; }
@@ -304,10 +321,11 @@ window.App = (() => {
     const first = pre && pre.ok ? pre : await API.call('enter', { nodeId: n.id });
     if (!first.ok) { toast(first.msg || 'Locked.', true); return viewHome(); }
     const done = !!first.done; let askOk = !!first.askOk || done;
-    const dwell = done ? 0 : (window.DWELL[n.id] || 12);
+    const dwell = done || n.walk ? 0 : (window.DWELL[n.id] || 12);
+    let walked = done || S.admin;   // a worked solution must be shown to the last line first
     main(`<div class="wrap"><div class="stack">${kickerHTML(n, i)}<h2>${tx(n.title)}</h2>
       ${leadHTML(n)}
-      <div class="${n.fig ? 'grid2 fig' : ''}"><div class="body">${n.body}</div>${n.fig ? `<div>${figureHTML(n.fig)}</div>` : ''}</div>
+      ${n.walk ? walkStepHTML(n.walk) : `<div class="${n.fig ? 'grid2 fig' : ''}"><div class="body">${n.body}</div>${n.fig ? `<div>${figureHTML(n.fig)}</div>` : ''}</div>`}
       <div id="askhost"></div></div></div>`);
     bindFigure(n.fig);
     if (n.ask) mountAsk(n, 'askhost', ok => { askOk = ok; update(); }, done && !S.admin);
@@ -320,14 +338,16 @@ window.App = (() => {
       $('#mt').style.width = (dwell ? Math.min(100, (waited / (dwell + extra)) * 100) : 100) + '%';
       if (left > 0) { nx.disabled = true; nx.textContent = 'Keep reading'; $('#lbl').textContent = 'Reading ' + left + ' s'; }
       else if (n.ask && !askOk) { nx.disabled = true; nx.textContent = 'Answer the question'; $('#lbl').textContent = 'Question'; }
+      else if (n.walk && !walked) { nx.disabled = true; nx.textContent = 'Show all lines'; $('#lbl').textContent = 'Solution'; }
       else { nx.disabled = false; nx.textContent = i + 1 >= LESSON.length ? 'Finish' : 'Continue'; $('#lbl').textContent = 'Ready'; }
     }
+    if (n.walk) bindWalk(n.walk, () => { walked = true; update(); });
     every(() => { if (!document.hidden && Guard.idleSeconds() < 40) { waited += 0.25; update(); } }, 250); update();
     $('#next').onclick = async () => {
       const nx = $('#next'); if (nx.disabled || (n.ask && !askOk)) return; nx.disabled = true; nx.textContent = 'One moment';
       const r = done ? { ok: true } : await API.call('advance', { nodeId: n.id, wantNext: true });
       if (r.ok) {
-        if (r.state) { S.st = r.state; renderCurve(); }
+        if (r.state) { S.st = place(r.state); renderCurve(); }
         return i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id, r.next);
       }
       if (r.error === 'dwell') { extra += Math.ceil((r.waitMs || 3000) / 1000) + 1; toast('Take a moment longer with this one.'); update(); }
@@ -357,10 +377,10 @@ window.App = (() => {
     S.cur = { part: 'R' }; const n = REVIEW[i];
     const kick = `<div class="kicker"><b>Refresher</b><span>Heat and specific heat</span><span>${i + 1} of ${REVIEW.length}</span></div>`;
     let inner;
-    if (n.walk) inner = `<div class="probbox">${tx(n.walk.problem)}<span class="ref">Reference: ${esc(n.walk.ref)}</span></div><div class="walk" id="walk"></div><button class="btn sm" id="shw">Show the first line</button>`;
+    if (n.walk) inner = walkStepHTML(n.walk);
     else inner = `<div class="body">${n.body}</div><div id="askhost"></div>`;
     main(`<div class="wrap"><div class="stack">${kick}<h2>${tx(n.title)}</h2>${leadHTML(n)}${inner}</div></div>`);
-    if (n.walk) { const U = walkUnits(n.walk); let k = 0; $('#shw').onclick = () => { U[k++]($('#walk')); $('#shw').textContent = k < U.length ? 'Show the next line' : 'All lines shown'; if (k >= U.length) $('#shw').disabled = true; }; }
+    if (n.walk) bindWalk(n.walk);
     else if (n.ask) mountAsk(n, 'askhost', () => {});
     setDock(`<button class="btn ghost sm" id="rb" ${i ? '' : 'disabled'}>Back</button><div class="lbl">Refresher ${i + 1} / ${REVIEW.length}</div><div class="meter"><i style="width:${((i + 1) / REVIEW.length) * 100}%"></i></div><button class="btn" id="rn">${i + 1 >= REVIEW.length ? 'Finish refresher' : 'Next'}</button>`);
     $('#rb').onclick = () => viewReview(i - 1); $('#rn').onclick = () => {
@@ -594,7 +614,7 @@ window.App = (() => {
           $('#sub').disabled = true;
           const r = await API.call('uploadFinish');
           if (!r.ok) { toast(r.msg || 'Could not submit.', true); refresh(); return; }
-          S.st = r.state; await refreshState(); modal('<h3>Submitted</h3><p>Your PDF was sent to your teacher. It is now locked and cannot be edited. Well done finishing the lesson.</p>', [{ t: 'See my summary', f: viewDone }]);
+          S.st = place(r.state); await refreshState(); modal('<h3>Submitted</h3><p>Your PDF was sent to your teacher. It is now locked and cannot be edited. Well done finishing the lesson.</p>', [{ t: 'See my summary', f: viewDone }]);
         } },
         { t: 'Go back and check', ghost: true }]);
     };
