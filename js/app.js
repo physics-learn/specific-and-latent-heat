@@ -48,8 +48,7 @@ window.App = (() => {
       <div class="kicker"><span>Heat in Systems</span></div>
       <h1>Specific heat and <i>latent</i> heat</h1>
       ${S.authMsg ? `<div class="callout" role="alert">${esc(S.authMsg)}</div>` : ''}
-      <ul class="rules"><li><span>01</span>Sign in with your own Google account. Your progress is saved and you stay signed in until you sign out.</li>
-        <li><span>02</span>Copying, pasting, printing and screenshots are blocked. Each attempt is a strike. Three strikes sign you out.</li></ul>
+      <ul class="rules"><li>Sign in with your own Google account. Your progress is saved and you stay signed in until you sign out.</li></ul>
       <div id="gbox"></div></div></div>`;
     S.authMsg = '';
     if (CFG.DEV) { $('#gbox').innerHTML = `<div class="field"><span>Test sign-in (development only)</span><input id="devem" value="student@example.com"></div><div class="field"><span>Name</span><input id="devnm" value="Test Student"></div><button class="btn big" id="devgo">Sign in</button>`; $('#devgo').onclick = () => onCredential({ credential: 'dev:' + $('#devem').value + '|' + $('#devnm').value }); return; }
