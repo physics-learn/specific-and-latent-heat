@@ -50,7 +50,6 @@ sub,sup{line-height:0}
 .strike .dots i.on{background:var(--bad);border-color:var(--bad)}
 .strike small{color:var(--ink2);font-size:11px}
 .strike.warn{border-color:var(--bad);color:var(--bad)}
-@media(max-width:760px){.top-in,.stage .stage-top .row{position:relative;padding-top:40px}.top-in>.strike,.stage-top .row>.strike{position:absolute;top:8px;left:50%;transform:translateX(-50%)}}
 .curvebar{max-width:1080px;margin:0 auto;padding:2px 18px 8px}
 .curvebar svg{width:100%;height:56px;display:block;overflow:visible}
 .wrap{max-width:var(--w);margin:0 auto;padding:26px 18px 120px}
