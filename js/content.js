@@ -185,11 +185,9 @@ const CONTENT = (() => {
     // ---------- PART 5 ----------
     { kind: 'upload', id: 'p5.ex', part: 'p5', title: 'Exercises',
       exercises: [
-        { id: 'ex1', text: 'During a bout with the flu an 80 kg man ran a fever of 39.0°C instead of the normal body temperature of 37.0°C. Assuming that the human body is mostly water, how much heat is required to raise his temperature by that amount?',
-          checklist: ['My Given section shows the mass in kilograms and both temperatures.', 'I wrote ΔT as final minus initial and used the c of the right phase.', 'Units are on every line and the answer is in joules.'] },
+        { id: 'ex1', text: 'During a bout with the flu an 80 kg man ran a fever of 39.0°C instead of the normal body temperature of 37.0°C. Assuming that the human body is mostly water, how much heat is required to raise his temperature by that amount?' },
         { id: 'ex2', text: 'How much heat is required to convert 18.0 g of ice at −10.0°C to steam at 100.0°C? Express your answer in joules.',
-          special: 'In the Given section of your paper, draw the heating curve for this problem (temperature on the vertical axis, heat added on the horizontal axis).',
-          checklist: ['My Given section includes my own hand-drawn heating curve for this problem, with the start point and the end point marked.', 'Each piece of my curve is labeled with its equation and the c or L I will use.', 'I converted 18.0 g to kilograms once in the Given and reused it.', 'Units are on every line, I added all the stages, and the answer is in joules.'] }
+          special: 'In the Given section of your paper, draw the heating curve for this problem (temperature on the vertical axis, heat added on the horizontal axis).' }
       ] }
   ];
 
