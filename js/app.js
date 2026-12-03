@@ -258,7 +258,7 @@ window.App = (() => {
     const rows = ['cc1', 'cc2', 'cc3', 'cc4'].map(id => { const c = S.st.checks[id]; return `<tr><td>${CC[id].title}</td><td>${CC[id].sub}</td><td>${c && c.attempts.length ? fmtScore(c.best) + ' / 10' : '–'}</td></tr>`; }).join('');
     const total = ['cc1', 'cc2', 'cc3', 'cc4'].reduce((a, id) => a + ((S.st.checks[id] && S.st.checks[id].best) || 0), 0);
     main(`<div class="wrap"><div class="kicker"><b>Lesson complete</b></div><h1 style="margin:10px 0">Well done, ${esc(firstName(S.student.name))}.</h1>
-      <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2)">Your best attempt on each concept check is the one that counts. Your handwritten Exercises were sent to your teacher, who checks them by hand.</p>
+      <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2)">Your best attempt on each concept check is the one that counts. Your handwritten Exercises were sent to your teacher.</p>
       <table class="t"><tr><th>Check</th><th>Topic</th><th>Best score</th></tr>${rows}<tr><td colspan="2"><b>Total of best attempts</b></td><td><b>${fmtScore(total)} / 40</b></td></tr></table>
       <button class="btn ghost" id="m">Back to the map</button></div>`);
     $('#m').onclick = () => (finishedAll() ? viewStudyList() : viewHome());
