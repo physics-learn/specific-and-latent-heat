@@ -120,13 +120,15 @@ window.App = (() => {
     try { window.google && google.accounts.id.disableAutoSelect(); } catch (e) {}
     S.authMsg = msg || ''; S.student = null; viewAuth();
   }
-  const REASONS = { copy: 'Copying is not allowed in this lesson.', cut: 'Cutting text is not allowed in this lesson.', paste: 'Pasting is not allowed. Type your answer yourself.', screenshot_key: 'Screenshots are not allowed.', screenshot_shortcut: 'Screenshot shortcuts are not allowed.', screenshot_suspected: 'A screenshot attempt was detected.', devtools_key: 'Developer tools are not allowed.', print: 'Printing is not allowed.', view_source: 'Viewing the page source is not allowed.' };
+  const REASONS = { copy: 'Copying is not allowed in this lesson.', cut: 'Cutting text is not allowed in this lesson.', paste: 'Pasting is not allowed. Type your answer yourself.', screenshot_key: 'Screenshots are not allowed.', screenshot_shortcut: 'Screenshot shortcuts are not allowed.', screenshot_suspected: 'A screenshot attempt was detected.', devtools_key: 'Developer tools are not allowed.', print: 'Printing is not allowed.', view_source: 'Viewing the page source is not allowed.', screenshot_gesture: 'Screenshot gestures are not allowed.', split_screen: 'Split screen and floating windows are not allowed.' };
+  const DETECTED = { copy: 'Copy', cut: 'Cut', paste: 'Paste', screenshot_key: 'Screenshot key', screenshot_shortcut: 'Screenshot shortcut', screenshot_suspected: 'Possible screenshot shortcut', screenshot_gesture: 'Screenshot gesture', split_screen: 'Split screen or floating window', devtools_key: 'Developer tools shortcut', print: 'Print', view_source: 'View page source' };
+  const detected = type => DETECTED[type] || 'Blocked action';
   async function onStrike(type, detail) {
     const r = await API.call('violation', { type, detail });
     if (!r || !r.ok) return;
     S.strikes = r.strikes; S.viol = r.violTotal; renderStrike();
-    if (r.signedOut) { forceSignOut('You reached 3 strikes, so you were signed out. Your progress is saved. Sign in again to continue; your strikes reset.'); return; }
-    modal(`<h3>Strike ${r.strikes} of ${S.maxStrikes}</h3><p>${esc(REASONS[type] || 'That action is not allowed in this lesson.')}</p><p class="note">This was recorded for your teacher. At ${S.maxStrikes} strikes you are signed out. Signing in again resets the count for this session, but the total stays on record.</p>`, [{ t: 'I understand' }]);
+    if (r.signedOut) { forceSignOut('Strike ' + r.violTotal + '. Detected: ' + detected(type) + '. Starting ' + S.maxStrikes + ' strikes, you are signed out every after a new violation. Your progress is saved. Sign in again to continue.'); return; }
+    modal(`<h3>Strike ${r.violTotal}</h3><p><b>Detected:</b> ${esc(detected(type))}</p><p>${esc(REASONS[type] || 'That action is not allowed in this lesson.')}</p><p class="note">This was recorded for your teacher. Starting ${S.maxStrikes} strikes, you are signed out every after a new violation.</p>`, [{ t: 'I understand' }]);
   }
   function idleWarn(sec) {
     let o = $('#overlay');
@@ -138,6 +140,7 @@ window.App = (() => {
   function shell() {
     root().innerHTML = `<header class="top"><div class="top-in">
         <div class="brand">Heat <i>in</i> Systems</div><div class="spacer"></div>
+        <div class="strike" title="Total violations on record"></div>
         <div class="who" id="who"></div>
         <button class="btn ghost sm" id="mapbtn">Map</button><button class="btn ghost sm" id="outbtn">Sign out</button></div>
         <div class="curvebar" id="curvebar"></div></header><main id="main"></main><div id="dockhost"></div>`;
@@ -147,9 +150,10 @@ window.App = (() => {
     renderStrike(); renderCurve();
   }
   function renderStrike() {
-    const el = $('#strike'); if (!el) return;
-    el.className = 'strike' + (S.strikes > 0 ? ' warn' : '');
-    el.innerHTML = `<span>STRIKES</span><span class="dots">${Array.from({ length: S.maxStrikes }, (_, i) => `<i class="${i < S.strikes ? 'on' : ''}"></i>`).join('')}</span><small>${S.viol} on record</small>`;
+    document.querySelectorAll('.strike').forEach(el => {
+      el.className = 'strike' + (S.viol > 0 ? ' warn' : '');
+      el.innerHTML = `<span>VIOLATIONS</span><b>${Number(S.viol) || 0}</b>`;
+    });
   }
   function renderCurve() {
     const bar = $('#curvebar'); if (!bar) return;
@@ -448,10 +452,11 @@ window.App = (() => {
   function runner(n, cur, mode) {
     clearTimers(); setDock(''); document.querySelectorAll('.stage').forEach(x => x.remove());
     const stage = document.createElement('div'); stage.className = 'stage';
-    stage.innerHTML = `<div class="stage-top"><div class="row"><div class="mono" id="qlbl"></div><div class="timer" id="tm"><i></i></div><div class="secs" id="secs"></div></div></div>
+    stage.innerHTML = `<div class="stage-top"><div class="row"><div class="mono" id="qlbl"></div><div class="timer" id="tm"><i></i></div><div class="secs" id="secs"></div><div class="strike" title="Total violations on record"></div></div></div>
       <div class="stage-in"><div class="qno" id="qno"></div><div id="qhost"></div></div>
       <div class="lockbar"><div class="in"><div class="hint" id="hint"></div><button class="btn big" id="lock" disabled>Lock in answer</button></div></div>`;
     document.body.appendChild(stage);
+    renderStrike();
     let widget = null, deadline = 0, total = 1, locking = false, curQ = null;
     function showItem(c) {
       DnD.sweep(); curQ = c; locking = false; const item = Widgets.BYID[c.qid];
