@@ -139,7 +139,6 @@ window.App = (() => {
     root().innerHTML = `<header class="top"><div class="top-in">
         <div class="brand">Heat <i>in</i> Systems</div><div class="spacer"></div>
         <div class="who" id="who"></div>
-        <div class="strike" id="strike" title="Strikes this session, and total on record"></div>
         <button class="btn ghost sm" id="mapbtn">Map</button><button class="btn ghost sm" id="outbtn">Sign out</button></div>
         <div class="curvebar" id="curvebar"></div></header><main id="main"></main><div id="dockhost"></div>`;
     $('#who').innerHTML = `${esc(S.student.name)}<br><span class="mono" style="font-size:10px">${esc(S.student.section)}</span>`;
@@ -406,7 +405,7 @@ window.App = (() => {
     add('Back to the map', viewHome, true);
   }
   const DIFF_TABLE = `<div class="card"><p style="margin:0"><b>Concept Check attempt:</b> it is graded, so it earns your score, and you get two attempts with your best one counting. <b>Mastery Pass:</b> it is not scored and only unlocks the next part, and you must answer all 5 questions correctly.</p></div>`;
-  const MASTERY_NOTE = `<div class="must"><b>Mastery Pass required</b>To open the next part you must answer <b>all 5 questions correctly</b> in the Mastery Pass. It has the same format and the same time limits as your graded attempts. Its score is not recorded and never replaces your best score. If any answer is wrong, you can try again as many times as you need.</div>`;
+  const MASTERY_NOTE = `<div class="must"><b>Mastery Pass required</b>To open the next part you must answer <b>all 5 questions correctly</b> in the Mastery Pass. It uses the same five questions and the same time limits as your graded attempts. Its score is not recorded and never replaces your best score. If any answer is wrong, you can try again as many times as you need.</div>`;
   function delayBtn(b, secs, label) {
     b.disabled = true; let left = secs; const upd = () => { b.textContent = left > 0 ? label + ' (' + left + ' s)' : label; }; upd();
     const t = every(() => { left--; if (left <= 0) { clearInterval(t); b.disabled = false; } upd(); }, 1000);
