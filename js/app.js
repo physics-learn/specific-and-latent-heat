@@ -2,7 +2,7 @@ window.App = (() => {
   const { esc, tx } = Widgets;
   const $ = (s, r) => (r || document).querySelector(s);
   const LESSON = CONTENT.lesson, REVIEW = CONTENT.review;
-  const PARTS = { R: ['Review', 'Slides 5 to 19'], p1: ['Part 1', 'When the temperature stops rising'], p2: ['Part 2', 'Latent heat'], p3: ['Part 3', 'Heating curves and the staircase'], p4: ['Part 4', 'Solving, step by step'], p5: ['Part 5', 'Exercises on paper'] };
+  const PARTS = { R: ['Refresher', 'Heat and specific heat'], p1: ['Part 1', 'When the temperature stops rising'], p2: ['Part 2', 'Latent heat'], p3: ['Part 3', 'Heating curves and the staircase'], p4: ['Part 4', 'Solving, step by step'], p5: ['Part 5', 'Exercises on paper'] };
   const idxOf = id => LESSON.findIndex(n => n.id === id);
   const S = { student: null, st: null, strikes: 0, viol: 0, idleMs: 600000, maxStrikes: 3, seed: '', cur: null, timers: [], hb: null, authMsg: '' };
   const root = () => $('#app');
@@ -24,11 +24,12 @@ window.App = (() => {
     const st = [[79, 124, 163], [201, 150, 62], [217, 72, 15]], t = Math.max(0, Math.min(1, p)) * 2, k = Math.min(1, Math.floor(t)), f = t - k, a = st[k], b = st[k + 1];
     document.documentElement.style.setProperty('--heat', `rgb(${lerp(a[0], b[0], f)},${lerp(a[1], b[1], f)},${lerp(a[2], b[2], f)})`);
   }
+  const firstName = n => { n = String(n || ''); const i = n.indexOf(','); const f = i >= 0 ? n.slice(i + 1).trim() : n.trim(); return f.split(/\s+/)[0] || n; };
   const fmtScore = n => (n === '' || n == null) ? '–' : (Math.round(n * 10) / 10);
 
   /* ---------- boot & auth ---------- */
   async function boot() {
-    API.onLost(() => forceSignOut('Your session ended. Please sign in again.'));
+    API.onLost(m => forceSignOut(m || 'Your session ended. Please sign in again.'));
     API.onClosed(() => forceSignOut(''));
     const tok = localStorage.getItem('heat_token');
     if (tok) {
@@ -36,7 +37,7 @@ window.App = (() => {
       const r = await API.call('resume');
       if (r && r.ok) return begin(r);
       localStorage.removeItem('heat_token'); API.setToken(null);
-      S.authMsg = r && r.error === 'network' ? r.msg : (r && r.error === 'closed' ? '' : 'Please sign in again.');
+      S.authMsg = r && r.error === 'network' ? r.msg : (r && r.error === 'closed' ? '' : (r && r.error === 'dup' ? r.msg : 'Please sign in again.'));
     }
     viewAuth();
   }
@@ -78,11 +79,13 @@ window.App = (() => {
       <h1>Which class are you in?</h1>
       <p class="lead">You choose this once. Your teacher sees your scores and uploads under this section.</p>
       <div class="sect">${r.sections.map((s, i) => `<label><input type="radio" name="sec" value="${esc(s)}"${i === 0 ? ' checked' : ''}>${esc(s)}</label>`).join('')}</div>
-      <label class="field"><span>Your full name as on the class list</span><input id="nm" value="${esc(r.student.name)}" maxlength="60" autocomplete="off"></label>
+      <label class="field"><span>Last name</span><input id="ln" maxlength="40" autocomplete="off" placeholder="Last name"></label>
+      <label class="field"><span>First name</span><input id="fn" maxlength="40" autocomplete="off" placeholder="First name (and middle initial if you use one)"></label>
       <button class="btn big" id="go">Start the lesson</button></div></div>`;
     $('#go').onclick = async () => {
-      const section = ($('input[name=sec]:checked') || {}).value; const name = $('#nm').value.trim();
-      if (!name) { toast('Please type your name.', true); return; }
+      const section = ($('input[name=sec]:checked') || {}).value; const last = $('#ln').value.trim().replace(/\s+/g, ' '), first = $('#fn').value.trim().replace(/\s+/g, ' ');
+      if (!last || !first) { toast('Please type your last name and your first name.', true); return; }
+      const name = last + ', ' + first;
       root().innerHTML = '<div class="spin"></div>';
       const x = await API.call('login', { idToken: S.idToken, section, name });
       if (!x.ok) { S.authMsg = x.msg || x.error; return viewAuth(); }
@@ -162,18 +165,19 @@ window.App = (() => {
     LESSON.forEach((nd, i) => { if (nd.kind === 'check' || nd.kind === 'upload') { const q = (i + 1) / n, pp = $('#cv0').getPointAtLength(L * q); const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('cx', pp.x); c.setAttribute('cy', pp.y); c.setAttribute('r', 4.5); c.setAttribute('fill', i < u ? 'var(--heat)' : 'var(--paper)'); c.setAttribute('stroke', 'var(--ink)'); c.setAttribute('stroke-width', '1'); svg.appendChild(c); } });
   }
   function setDock(html) { $('#dockhost').innerHTML = html ? `<div class="dock"><div class="dock-in">${html}</div></div>` : ''; }
-  function main(html) { clearTimers(); document.querySelectorAll('.stage').forEach(x => x.remove()); S.timers = []; setDock(''); const m = $('#main'); m.innerHTML = html; window.scrollTo(0, 0); return m; }
+  function toTop() { const f = () => { try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); } document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }; f(); requestAnimationFrame(f); setTimeout(f, 120); }
+  function main(html) { DnD.sweep(); clearTimers(); document.querySelectorAll('.stage').forEach(x => x.remove()); S.timers = []; setDock(''); const m = $('#main'); m.innerHTML = html; toTop(); return m; }
 
   /* ---------- navigation ---------- */
   function goCurrent() {
     if (S.st.u >= LESSON.length) return viewDone();
     go(LESSON[S.st.u].id);
   }
-  function go(id) {
+  function go(id, pre) {
     const i = idxOf(id); if (i < 0) return viewHome();
     if (i > S.st.u) { toast('That part is still locked.', true); return; }
     const n = LESSON[i]; S.cur = n;
-    if (n.kind === 'screen') return viewScreen(n, i);
+    if (n.kind === 'screen') return viewScreen(n, i, pre);
     if (n.kind === 'builder') return viewBuilder(n, i);
     if (n.kind === 'check') return viewCheck(n);
     if (n.kind === 'upload') return viewUpload(n);
@@ -184,11 +188,11 @@ window.App = (() => {
   /* ---------- choice & home ---------- */
   function viewChoice() {
     S.cur = null;
-    main(`<div class="wrap wide"><div class="kicker"><b>Welcome, ${esc(S.student.name.split(' ')[0])}</b><span>${esc(S.student.section)}</span></div>
+    main(`<div class="wrap wide"><div class="kicker"><b>Welcome, ${esc(firstName(S.student.name))}</b><span>${esc(S.student.section)}</span></div>
       <h1 style="margin:12px 0 10px">Where do you want to begin?</h1>
-      <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2);max-width:36em">Slides 5 to 19 were already discussed in class: heat and temperature, specific heat capacity, and Q = mcΔT. You can review them first, or go straight on to the next lesson on phase changes and latent heat.</p>
-      <div class="choice"><button class="opt" id="c1"><span class="mono">Option 1</span><h3>Review slides 5 to 19</h3><span>A short, relaxed refresher with a few questions. Nothing here is graded.</span></button>
-      <button class="opt" id="c2"><span class="mono">Option 2</span><h3>Proceed to the next lesson</h3><span>Phase changes, latent heat, heating curves and the staircase method. Checks are graded.</span></button></div></div>`);
+      <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2);max-width:36em">This lesson builds on heat, temperature and specific heat capacity (Q = mcΔT). If those ideas need a refresh, start with a short refresher. If you are comfortable with them, go straight on to phase changes and latent heat.</p>
+      <div class="choice"><button class="opt" id="c1"><span class="mono">Option 1</span><h3>Refresh the basics first</h3><span>A short refresher on heat, temperature and specific heat capacity, with a few practice questions. Nothing here is graded.</span></button>
+      <button class="opt" id="c2"><span class="mono">Option 2</span><h3>Go straight to the lesson</h3><span>Phase changes, latent heat, heating curves and the staircase method. Concept checks are graded.</span></button></div></div>`);
     $('#c1').onclick = async () => { await API.call('choose', { choice: 'review' }); S.st.choice = 'review'; viewReview(0, true); };
     $('#c2').onclick = async () => { await API.call('choose', { choice: 'continue' }); S.st.choice = 'continue'; goCurrent(); };
   }
@@ -198,7 +202,8 @@ window.App = (() => {
     const groups = {}; LESSON.forEach((n, i) => { (groups[n.part] = groups[n.part] || []).push([n, i]); });
     let html = `<div class="wrap wide"><div class="kicker"><b>Lesson map</b><span>${esc(S.student.section)}</span></div><h2 style="margin:10px 0 6px">Your lesson, stage by stage</h2>
       <p class="note">Finished parts can be revisited any time. Locked parts open as you pass the one before.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="resume">${u >= LESSON.length ? 'See summary' : 'Continue where I left off'}</button><button class="btn ghost" id="rev">Review slides 5 to 19</button></div>`;
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="resume">${u >= LESSON.length ? 'See summary' : 'Continue where I left off'}</button></div>`;
+    html += `<div class="parthead">${PARTS.R[0]} · ${PARTS.R[1]} <span class="note">(optional, not graded)</span></div><div class="map">` + REVIEW.map((n, k) => `<button class="mrow" data-r="${k}"><span class="s">${k + 1}</span><span class="tt"><small>refresher</small>${tx(n.title)}</span><span class="sc"></span></button>`).join('') + '</div>';
     ['p1', 'p2', 'p3', 'p4', 'p5'].forEach(pk => {
       html += `<div class="parthead">${PARTS[pk][0]} · ${PARTS[pk][1]}</div><div class="map">`;
       (groups[pk] || []).forEach(([n, i]) => {
@@ -212,8 +217,8 @@ window.App = (() => {
     });
     html += '</div>';
     main(html);
-    $('#resume').onclick = goCurrent; $('#rev').onclick = () => viewReview(0, false);
-    document.querySelectorAll('.mrow').forEach(b => { b.onclick = () => go(b.dataset.id); });
+    $('#resume').onclick = goCurrent;
+    document.querySelectorAll('.mrow').forEach(b => { b.onclick = () => (b.dataset.r != null ? viewReview(Number(b.dataset.r), false) : go(b.dataset.id)); });
   }
   /* ---------- study mode: shown once the whole lesson is finished (read only) ---------- */
   function finishedAll() { return !!(S.st && S.st.u >= LESSON.length && !S.st.active); }
@@ -223,7 +228,7 @@ window.App = (() => {
     const items = studyItems(); const groups = {};
     items.forEach((n, i) => { (groups[n.part] = groups[n.part] || []).push([n, i]); });
     let html = `<div class="wrap wide"><div class="kicker"><b>Study mode</b><span>${esc(S.student.section)}</span></div>
-      <h1 style="margin:12px 0 10px">Welcome back, ${esc(S.student.name.split(' ')[0])}.</h1>
+      <h1 style="margin:12px 0 10px">Welcome back, ${esc(firstName(S.student.name))}.</h1>
       <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2);max-width:36em">You have finished this lesson, so everything is open to read again. There are no timers, no concept checks and nothing to submit here.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="st0">Start from the beginning</button><button class="btn ghost" id="stsum">See my summary</button></div>`;
     ['R', 'p1', 'p2', 'p3', 'p4'].forEach(pk => {
@@ -242,9 +247,9 @@ window.App = (() => {
     if (!n) return viewStudyList();
     const kick = `<div class="kicker"><b>${PARTS[n.part][0]}</b><span>${PARTS[n.part][1]}</span><span>${i + 1} of ${items.length}</span></div>`;
     let inner;
-    if (n.walk) inner = `<div class="probbox">${tx(n.walk.problem)}<span class="ref">Reference: ${esc(n.walk.ref)}</span></div><div class="walk" id="walk">${n.walk.steps.map(t => `<div class="ln">${t}</div>`).join('')}</div>`;
+    if (n.walk) inner = `<div class="probbox">${tx(n.walk.problem)}<span class="ref">Reference: ${esc(n.walk.ref)}</span></div><div class="walk" id="walk">${walkAll(n.walk)}</div>`;
     else inner = `<div class="${n.fig ? 'grid2 fig' : ''}"><div class="body">${n.body}</div>${n.fig ? `<div>${figureHTML(n.fig)}</div>` : ''}</div>`;
-    main(`<div class="wrap"><div class="stack">${kick}<h2>${tx(n.title)}</h2><div class="teacher"><div class="mark">T</div><div class="say"><small>Your teacher says</small>${tx(n.voice)}</div></div>${inner}</div></div>`);
+    main(`<div class="wrap"><div class="stack">${kick}<h2>${tx(n.title)}</h2>${leadHTML(n)}${inner}</div></div>`);
     if (n.fig) bindFigure(n.fig);
     setDock(`<button class="btn ghost sm" id="sb" ${i ? '' : 'disabled'}>Back</button><div class="lbl">${i + 1} / ${items.length}</div><div class="meter"><i style="width:${((i + 1) / items.length) * 100}%"></i></div><button class="btn" id="sn">${i + 1 >= items.length ? 'Back to contents' : 'Next'}</button>`);
     $('#sb').onclick = () => viewStudy(i - 1);
@@ -254,7 +259,7 @@ window.App = (() => {
     S.cur = null;
     const rows = ['cc1', 'cc2', 'cc3', 'cc4'].map(id => { const c = S.st.checks[id]; return `<tr><td>${CC[id].title}</td><td>${CC[id].sub}</td><td>${c && c.attempts.length ? fmtScore(c.best) + ' / 10' : '–'}</td></tr>`; }).join('');
     const total = ['cc1', 'cc2', 'cc3', 'cc4'].reduce((a, id) => a + ((S.st.checks[id] && S.st.checks[id].best) || 0), 0);
-    main(`<div class="wrap"><div class="kicker"><b>Lesson complete</b></div><h1 style="margin:10px 0">Well done, ${esc(S.student.name.split(' ')[0])}.</h1>
+    main(`<div class="wrap"><div class="kicker"><b>Lesson complete</b></div><h1 style="margin:10px 0">Well done, ${esc(firstName(S.student.name))}.</h1>
       <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2)">Your best attempt on each concept check is the one that counts. Your handwritten Exercises were sent to your teacher, who checks them by hand.</p>
       <table class="t"><tr><th>Check</th><th>Topic</th><th>Best score</th></tr>${rows}<tr><td colspan="2"><b>Total of best attempts</b></td><td><b>${fmtScore(total)} / 40</b></td></tr></table>
       <button class="btn ghost" id="m">Back to the map</button></div>`);
@@ -262,6 +267,23 @@ window.App = (() => {
   }
 
   /* ---------- lesson screens ---------- */
+  const leadHTML = n => (n && n.voice ? `<p class="lede">${tx(n.voice)}</p>` : '');
+  function eqRow(l, r) { return `<span class="eql">${l}</span><span class="eqe">=</span><span class="eqr">${r}</span>`; }
+  function givenRow(t) { const i = t.indexOf(' = '); return i < 0 ? `<span class="eql"></span><span class="eqe"></span><span class="eqr">${t}</span>` : eqRow(t.slice(0, i), t.slice(i + 3)); }
+  // A worked example is shown as units: all the givens together, the required, one solution row per equal sign (all rows share one aligned grid), then the answer.
+  function walkUnits(w) {
+    const u = [];
+    u.push(h => h.insertAdjacentHTML('beforeend', `<div class="wk"><b class="wl">Given</b><div class="eqg">${w.given.map(givenRow).join('')}</div></div>`));
+    u.push(h => h.insertAdjacentHTML('beforeend', `<div class="wk"><b class="wl">Required</b><div>${w.required}</div></div>`));
+    w.rows.forEach(r => u.push(h => {
+      let g = h.querySelector('.sol .eqg');
+      if (!g) { h.insertAdjacentHTML('beforeend', '<div class="wk sol"><b class="wl">Solution</b><div class="eqg"></div></div>'); g = h.querySelector('.sol .eqg'); }
+      g.insertAdjacentHTML('beforeend', eqRow(r[0], r[1]));
+    }));
+    u.push(h => h.insertAdjacentHTML('beforeend', `<div class="wk ans"><b class="wl">Answer</b><div>${w.answer}</div></div>`));
+    return u;
+  }
+  function walkAll(w) { const h = document.createElement('div'); walkUnits(w).forEach(f => f(h)); return h.innerHTML; }
   function figureHTML(key) { return `<div class="fig" id="figbox">${FIG.render(key)}<div class="cap">${esc(FIG.caps[key] || '')}</div></div>${key === 'roadmap' ? '<div class="stageinfo" id="stageinfo"><span class="note">Click a lettered piece of the curve.</span></div>' : ''}`; }
   function bindFigure(key) {
     if (key !== 'roadmap') return;
@@ -273,17 +295,17 @@ window.App = (() => {
     const siblings = LESSON.filter(x => x.part === n.part && x.kind === 'screen'); const k = siblings.indexOf(n) + 1;
     return `<div class="kicker"><b>${PARTS[n.part][0]}</b><span>${PARTS[n.part][1]}</span><span>${k} of ${siblings.length}</span></div>`;
   }
-  async function viewScreen(n, i) {
-    const first = await API.call('enter', { nodeId: n.id });
+  async function viewScreen(n, i, pre) {
+    const first = pre && pre.ok ? pre : await API.call('enter', { nodeId: n.id });
     if (!first.ok) { toast(first.msg || 'Locked.', true); return viewHome(); }
     const done = !!first.done; let askOk = !!first.askOk || done;
     const dwell = done ? 0 : (window.DWELL[n.id] || 12);
     main(`<div class="wrap"><div class="stack">${kickerHTML(n, i)}<h2>${tx(n.title)}</h2>
-      <div class="teacher"><div class="mark">T</div><div class="say"><small>Your teacher says</small>${tx(n.voice)}</div></div>
+      ${leadHTML(n)}
       <div class="${n.fig ? 'grid2 fig' : ''}"><div class="body">${n.body}</div>${n.fig ? `<div>${figureHTML(n.fig)}</div>` : ''}</div>
       <div id="askhost"></div></div></div>`);
     bindFigure(n.fig);
-    if (n.ask) mountAsk(n, 'askhost', ok => { askOk = ok; update(); });
+    if (n.ask) mountAsk(n, 'askhost', ok => { askOk = ok; update(); }, done);
     let waited = 0, extra = 0;
     const prev = i > 0 && LESSON[i - 1].kind === 'screen' ? LESSON[i - 1] : null;
     setDock(`<button class="btn ghost sm" id="back" ${prev ? '' : 'disabled'}>Back</button><div class="lbl" id="lbl"></div><div class="meter"><i id="mt"></i></div><button class="btn" id="next" disabled>Continue</button>`);
@@ -292,21 +314,29 @@ window.App = (() => {
       const left = Math.max(0, Math.ceil(dwell + extra - waited)); const nx = $('#next'); if (!nx) return;
       $('#mt').style.width = (dwell ? Math.min(100, (waited / (dwell + extra)) * 100) : 100) + '%';
       if (left > 0) { nx.disabled = true; nx.textContent = 'Keep reading'; $('#lbl').textContent = 'Reading ' + left + ' s'; }
-      else if (n.ask && !askOk) { nx.disabled = true; nx.textContent = 'Answer first'; $('#lbl').textContent = 'Teacher asks'; }
+      else if (n.ask && !askOk) { nx.disabled = true; nx.textContent = 'Answer the question'; $('#lbl').textContent = 'Question'; }
       else { nx.disabled = false; nx.textContent = i + 1 >= LESSON.length ? 'Finish' : 'Continue'; $('#lbl').textContent = 'Ready'; }
     }
     every(() => { if (!document.hidden && Guard.idleSeconds() < 40) { waited += 0.25; update(); } }, 250); update();
     $('#next').onclick = async () => {
-      const nx = $('#next'); nx.disabled = true;
-      const r = done ? { ok: true } : await API.call('advance', { nodeId: n.id });
-      if (r.ok) { await refreshState(); return i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id); }
+      const nx = $('#next'); if (nx.disabled || (n.ask && !askOk)) return; nx.disabled = true; nx.textContent = 'One moment';
+      const r = done ? { ok: true } : await API.call('advance', { nodeId: n.id, wantNext: true });
+      if (r.ok) {
+        if (r.state) { S.st = r.state; renderCurve(); }
+        return i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id, r.next);
+      }
       if (r.error === 'dwell') { extra += Math.ceil((r.waitMs || 3000) / 1000) + 1; toast('Take a moment longer with this one.'); update(); }
       else { toast(r.msg || 'Could not continue.', true); update(); }
     };
   }
-  function mountAsk(n, hostId, onResult) {
+  function mountAsk(n, hostId, onResult, answered) {
     const item = Widgets.BYID[n.ask]; const host = document.getElementById(hostId);
-    host.innerHTML = `<section class="asking"><header><span>Teacher asks</span><span>${n.part === 'R' ? 'not graded' : 'unlocks the next screen'}</span></header><div class="in"><div id="${hostId}w"></div><div class="fbh"></div><div style="margin-top:14px"><button class="btn sm" id="${hostId}b" disabled>Check my answer</button></div></div></section>`;
+    if (answered && n.part !== 'R') {
+      host.innerHTML = `<section class="asking"><header><span>Question</span><span>already answered</span></header><div class="in"><p style="margin:0 0 12px">You answered this question correctly earlier, so it is not required again.</p><button class="btn ghost sm" id="${hostId}r">Try the question again (optional)</button></div></section>`;
+      document.getElementById(hostId + 'r').onclick = () => mountAsk(n, hostId, onResult, false);
+      return;
+    }
+    host.innerHTML = `<section class="asking"><header><span>Question</span><span>${n.part === 'R' ? 'not graded' : 'answer correctly to continue'}</span></header><div class="in"><div id="${hostId}w"></div><div class="fbh"></div><div style="margin-top:14px"><button class="btn sm" id="${hostId}b" disabled>Check my answer</button></div></div></section>`;
     const w = Widgets.render(item, document.getElementById(hostId + 'w'), { seed: S.seed, onChange: () => { document.getElementById(hostId + 'b').disabled = !w.has(); } });
     const btn = document.getElementById(hostId + 'b'), fb = host.querySelector('.fbh');
     btn.onclick = async () => {
@@ -317,25 +347,25 @@ window.App = (() => {
     };
   }
 
-  /* ---------- review (slides 5 to 19, ungated) ---------- */
+  /* ---------- refresher (ungated) ---------- */
   function viewReview(i, fromChoice) {
     S.cur = { part: 'R' }; const n = REVIEW[i];
-    const kick = `<div class="kicker"><b>Review</b><span>Slides 5 to 19</span><span>${i + 1} of ${REVIEW.length}</span></div>`;
+    const kick = `<div class="kicker"><b>Refresher</b><span>Heat and specific heat</span><span>${i + 1} of ${REVIEW.length}</span></div>`;
     let inner;
     if (n.walk) inner = `<div class="probbox">${tx(n.walk.problem)}<span class="ref">Reference: ${esc(n.walk.ref)}</span></div><div class="walk" id="walk"></div><button class="btn sm" id="shw">Show the first line</button>`;
     else inner = `<div class="body">${n.body}</div><div id="askhost"></div>`;
-    main(`<div class="wrap"><div class="stack">${kick}<h2>${tx(n.title)}</h2><div class="teacher"><div class="mark">T</div><div class="say"><small>Your teacher says</small>${tx(n.voice)}</div></div>${inner}</div></div>`);
-    if (n.walk) { let k = 0; $('#shw').onclick = () => { const d = document.createElement('div'); d.className = 'ln'; d.innerHTML = n.walk.steps[k++]; $('#walk').appendChild(d); $('#shw').textContent = k < n.walk.steps.length ? 'Show the next line' : 'All lines shown'; if (k >= n.walk.steps.length) $('#shw').disabled = true; }; }
+    main(`<div class="wrap"><div class="stack">${kick}<h2>${tx(n.title)}</h2>${leadHTML(n)}${inner}</div></div>`);
+    if (n.walk) { const U = walkUnits(n.walk); let k = 0; $('#shw').onclick = () => { U[k++]($('#walk')); $('#shw').textContent = k < U.length ? 'Show the next line' : 'All lines shown'; if (k >= U.length) $('#shw').disabled = true; }; }
     else if (n.ask) mountAsk(n, 'askhost', () => {});
-    setDock(`<button class="btn ghost sm" id="rb" ${i ? '' : 'disabled'}>Back</button><div class="lbl">Review ${i + 1} / ${REVIEW.length}</div><div class="meter"><i style="width:${((i + 1) / REVIEW.length) * 100}%"></i></div><button class="btn" id="rn">${i + 1 >= REVIEW.length ? 'Finish review' : 'Next'}</button>`);
+    setDock(`<button class="btn ghost sm" id="rb" ${i ? '' : 'disabled'}>Back</button><div class="lbl">Refresher ${i + 1} / ${REVIEW.length}</div><div class="meter"><i style="width:${((i + 1) / REVIEW.length) * 100}%"></i></div><button class="btn" id="rn">${i + 1 >= REVIEW.length ? 'Finish refresher' : 'Next'}</button>`);
     $('#rb').onclick = () => viewReview(i - 1); $('#rn').onclick = () => {
       if (i + 1 < REVIEW.length) return viewReview(i + 1);
-      modal('<h3>Review finished</h3><p>Ready for the next lesson on phase changes and latent heat?</p>', [{ t: 'Go to the next lesson', f: goCurrent }, { t: 'Open the map', ghost: true, f: viewHome }]);
+      modal('<h3>Refresher finished</h3><p>Ready for the lesson on phase changes and latent heat?</p>', [{ t: 'Go to the lesson', f: goCurrent }, { t: 'Open the map', ghost: true, f: viewHome }]);
     };
   }
   function openRef(id) {
     const n = LESSON.find(x => x.id === id) || REVIEW.find(x => x.id === id); if (!n || !n.body) return;
-    modal(`<div class="kicker"><b>Re-read</b></div><h3 style="margin:6px 0 10px">${tx(n.title)}</h3><div class="teacher" style="margin-top:6px"><div class="mark">T</div><div class="say">${tx(n.voice)}</div></div><div class="body">${n.body}</div>${n.fig ? `<div class="fig" style="margin-top:12px">${FIG.render(n.fig)}</div>` : ''}`, [{ t: 'Close' }]);
+    modal(`<div class="kicker"><b>Re-read</b></div><h3 style="margin:6px 0 10px">${tx(n.title)}</h3>${leadHTML(n)}<div class="body">${n.body}</div>${n.fig ? `<div class="fig" style="margin-top:12px">${FIG.render(n.fig)}</div>` : ''}`, [{ t: 'Close' }]);
   }
 
   /* ---------- builders ---------- */
@@ -361,19 +391,26 @@ window.App = (() => {
     const c = CC[n.id], st = r.state || { attempts: [], concluded: false, masteryPassed: false, tries: 0 };
     const secs = (id => Widgets.BYID[id].limit)(c.base[0]);
     let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${esc(c.sub)}</span></div><h2>${esc(c.sub)}</h2>`;
-    html += `<div class="card ink"><p style="margin-top:0"><b>5 questions, 10 points.</b> One question at a time, each with its own countdown.</p><ul class="note" style="padding-left:1.2em;margin:0"><li>The clock keeps running if you switch tabs or refresh.</li><li>A question you do not lock in before time runs out scores zero.</li><li>Only correctness counts. Answering faster earns no extra points.</li><li>Questions are matching, sorting, ordering, labeling and typed answers, not only multiple choice.</li></ul></div>`;
+    html += `<div class="card ink"><p style="margin-top:0"><b>5 questions, 10 points.</b> One question at a time, each with its own countdown.</p><ul class="note" style="padding-left:1.2em;margin:0"><li>The clock keeps running if you switch tabs or refresh.</li><li>A question you do not lock in before time runs out scores zero.</li><li>Only correctness counts. Answering faster earns no extra points.</li></ul></div>${DIFF_TABLE}`;
     if (st.attempts.length) html += `<div class="card"><div class="mono">Your attempts</div>${st.attempts.map((a, k) => `<div style="margin-top:6px">Attempt ${k + 1}: <b>${fmtScore(a.score)} / 10</b></div>`).join('')}<div style="margin-top:6px" class="note">The higher attempt counts as your grade.</div></div>`;
     if (st.masteryPassed && st.concluded) html += `<div class="callout"><b>Mastery pass complete.</b> The next part is open.</div>`;
+    else if (st.concluded) html += MASTERY_NOTE;
     html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
     if (r.reveal) html += revealHTML(n, r.reveal);
     html += '</div></div>';
     main(html);
-    const acts = $('#acts'); const add = (t, f, ghost) => { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); };
+    const acts = $('#acts'); const add = (t, f, ghost) => { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); return b; };
     const i = idxOf(n.id);
     if (st.masteryPassed && st.concluded) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
-    else if (!st.concluded) { add(st.attempts.length ? 'Start second attempt' : 'Start attempt 1', () => startCheck(n, 'graded')); if (st.attempts.length) add('Skip the second attempt and see the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
-    else add('Start the mastery pass', () => startCheck(n, 'mastery'));
+    else if (!st.concluded) { delayBtn(add(st.attempts.length ? 'Start second attempt' : 'Start attempt 1', () => startCheck(n, 'graded')), st.attempts.length ? 6 : 10, st.attempts.length ? 'Start second attempt' : 'Start attempt 1'); if (st.attempts.length) add('Skip the second attempt and see the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
+    else delayBtn(add('Start the mastery pass', () => startCheck(n, 'mastery')), 8, 'Start the mastery pass');
     add('Back to the map', viewHome, true);
+  }
+  const DIFF_TABLE = `<div class="card"><p style="margin-top:0"><b>Attempt versus mastery pass</b></p><p class="note" style="margin-top:0">These are two different things. The attempts earn your score. The mastery pass only unlocks the next part.</p><table class="t"><thead><tr><th></th><th>Graded attempt</th><th>Mastery pass</th></tr></thead><tbody><tr><td>Purpose</td><td>Earns your score for this check</td><td>Shows you have mastered the ideas, so the next part opens</td></tr><tr><td>Order</td><td>Taken first, up to two attempts</td><td>Taken after the attempts, once you have studied the answers</td></tr><tr><td>Points</td><td>Scored out of 10</td><td>Not scored and not recorded</td></tr><tr><td>Effect on your grade</td><td>The higher of your two attempts counts</td><td>None, it never replaces your best score</td></tr><tr><td>What you need</td><td>Any score is saved. A perfect score also counts as your mastery pass</td><td>All 5 correct to open the next part</td></tr><tr><td>If you miss</td><td>One more attempt at most</td><td>Retry with new questions as many times as you need</td></tr></tbody></table></div>`;
+  const MASTERY_NOTE = `<div class="must"><b>Mastery pass required</b>To open the next part you must answer <b>all 5 questions correctly</b> in the mastery pass. It has the same format and the same time limits as your graded attempts, with fresh questions. Its score is not recorded and never replaces your best score. If any answer is wrong, you can try again with new questions as many times as you need.</div>`;
+  function delayBtn(b, secs, label) {
+    b.disabled = true; let left = secs; const upd = () => { b.textContent = left > 0 ? label + ' (' + left + ' s)' : label; }; upd();
+    const t = every(() => { left--; if (left <= 0) { clearInterval(t); b.disabled = false; } upd(); }, 1000);
   }
   function revealHTML(n, reveal) {
     const ids = CC[n.id].base;
@@ -396,10 +433,10 @@ window.App = (() => {
     document.body.appendChild(stage);
     let widget = null, deadline = 0, total = 1, locking = false, curQ = null;
     function showItem(c) {
-      curQ = c; locking = false; const item = Widgets.BYID[c.qid];
-      $('#qlbl', stage).textContent = n ? CC[n.id].title + (mode === 'mastery' ? ' · mastery pass' : '') : '';
-      $('#qno', stage).textContent = `Question ${c.idx + 1} of ${c.total}` + (mode === 'mastery' ? ' · not graded' : '');
-      $('#hint', stage).textContent = mode === 'mastery' ? 'Get all five right to pass.' : 'Answers stay hidden until your attempts are done.';
+      DnD.sweep(); curQ = c; locking = false; const item = Widgets.BYID[c.qid];
+      $('#qlbl', stage).textContent = n ? CC[n.id].title + (mode === 'mastery' ? ' · mastery pass (not scored)' : ' · graded attempt') : '';
+      $('#qno', stage).textContent = `Question ${c.idx + 1} of ${c.total}` + (mode === 'mastery' ? ' · not recorded' : ' · counts toward your score');
+      $('#hint', stage).textContent = mode === 'mastery' ? 'All five must be correct to open the next part.' : 'Answers stay hidden until your attempts are done.';
       widget = Widgets.render(item, $('#qhost', stage), { seed: S.seed + c.idx, stage: true, onChange: () => { $('#lock', stage).disabled = locking || !widget.has(); } });
       $('#lock', stage).disabled = true; stage.scrollTop = 0;
       total = c.limitMs; deadline = performance.now() + c.remainingMs; tickTimer();
@@ -417,7 +454,7 @@ window.App = (() => {
       let r = await API.call('itemLock', { qid, answer: ans });
       if (!r.ok && r.error !== 'session') { await new Promise(x => setTimeout(x, 1200)); r = await API.call('itemLock', { qid, answer: ans }); }
       if (!r.ok) { if (r.error !== 'session') { toast(r.msg || 'Connection problem. Your clock is still running on the server.', true); } locking = false; return; }
-      if (r.finished) { stage.remove(); clearTimers(); await refreshState(); return finished(n, r); }
+      if (r.finished) { DnD.sweep(); stage.remove(); clearTimers(); await refreshState(); return finished(n, r); }
       if (r.cur) showItem(r.cur);
     }
     $('#lock', stage).onclick = () => lock(false);
@@ -426,32 +463,32 @@ window.App = (() => {
   function finished(n, r) {
     n = n || LESSON.find(x => x.id === r.checkId); S.st.active = null;
     const c = CC[n.id]; const i = idxOf(n.id);
-    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${r.mode === 'mastery' ? 'mastery pass' : 'attempt ' + r.attemptNo}</span></div>`;
+    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${r.mode === 'mastery' ? 'mastery pass (not scored)' : 'graded attempt ' + r.attemptNo}</span></div>`;
     if (r.mode === 'graded') {
       html += `<div class="score">${fmtScore(r.score)}<small> / ${r.max}</small></div>`;
       if (r.perfect) html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Perfect. That counts as your mastery pass, so the next part is open.</p>`;
       else if (!r.concluded) html += `<p class="lead" style="font-family:var(--serif);font-size:22px">The correct answers stay hidden for now. Do you want a second attempt? The higher of your two scores is the one that counts.</p>`;
-      else html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Your best score is <b>${fmtScore(r.best)} / 10</b>. Study the answers below, then pass the ungraded mastery pass with every answer correct to open the next part.</p>`;
+      else html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Your best score is <b>${fmtScore(r.best)} / 10</b>. Study the answers below, then take the mastery pass.</p>${MASTERY_NOTE}`;
       html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
       if (r.reveal) html += revealHTML(n, r.reveal);
     } else {
       const flags = r.perItem || {};
       if (r.passed) html += `<div class="score" style="color:var(--ok)">Passed</div><p class="lead" style="font-family:var(--serif);font-size:22px">Every answer correct. The next part is open.</p><div id="acts"></div>`;
       else {
-        html += `<div class="score">${Object.values(flags).filter(Boolean).length}<small> / 5 correct</small></div><p class="lead" style="font-family:var(--serif);font-size:22px">Not all correct yet. Re-read the parts below, then try again with fresh questions.</p>`;
+        html += `<div class="score">${Object.values(flags).filter(Boolean).length}<small> / 5 correct</small></div><p class="lead" style="font-family:var(--serif);font-size:22px">Not all correct yet. You need <b>all 5 correct</b> to open the next part. Re-read the parts below, then try again with fresh questions.</p>`;
         html += `<div class="card">${Object.keys(flags).map(q => { const it = Widgets.BYID[q]; return `<div class="rev"><span class="st ${flags[q] ? 'ok' : 'no'}">${flags[q] ? 'Correct' : 'Not yet'}</span><div style="margin:4px 0">${tx((it.type === 'ar' ? it.assertion : (it.prompt || '').replace(/\{\d+\}/g, '____')))}</div>${flags[q] ? '' : `<button class="link" data-ref="${esc(it.ref)}">Re-read the part this comes from</button>`}</div>`; }).join('')}</div><div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
       }
     }
     html += '</div></div>';
     main(html);
     document.querySelectorAll('[data-ref]').forEach(b => { b.onclick = () => openRef(b.dataset.ref); });
-    const acts = $('#acts'); const add = (t, f, g) => { const b = document.createElement('button'); b.className = 'btn' + (g ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); };
+    const acts = $('#acts'); const add = (t, f, g) => { const b = document.createElement('button'); b.className = 'btn' + (g ? ' ghost' : ''); b.textContent = t; b.onclick = f; acts.appendChild(b); return b; };
     if (r.mode === 'graded') {
-      if (!r.concluded) { add('Yes, second attempt', () => startCheck(n, 'graded')); add('No, show me the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
+      if (!r.concluded) { delayBtn(add('Yes, second attempt', () => startCheck(n, 'graded')), 5, 'Yes, second attempt'); add('No, show me the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
       else if (r.perfect) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
-      else add('Start the mastery pass', () => startCheck(n, 'mastery'));
+      else delayBtn(add('Start the mastery pass', () => startCheck(n, 'mastery')), 8, 'Start the mastery pass');
     } else if (r.passed) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
-    else add('Try again with new questions', () => startCheck(n, 'mastery'));
+    else delayBtn(add('Try again with new questions', () => startCheck(n, 'mastery')), 5, 'Try again with new questions');
     add('Back to the map', viewHome, true);
   }
 
@@ -463,7 +500,7 @@ window.App = (() => {
     const MAXB = 10 * 1024 * 1024; let fileInfo = up.file || null;
     n.exercises.forEach(e => { loc[e.id] = { checklist: ex[e.id] ? ex[e.id].checklist : false }; });
     let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${PARTS.p5[0]}</b><span>${PARTS.p5[1]}</span></div><h2>Solve these on paper, then upload one PDF</h2>
-      <div class="teacher"><div class="mark">T</div><div class="say"><small>Your teacher says</small>Now it is all you. Write the full solution of both exercises by hand: Given, Required, Solution and Answer, with units on every line. Scan or photograph every page, then combine them into <b>one single PDF file</b> with Exercise 1 first and Exercise 2 after it. I check these myself, so neatness and reasoning count.</div></div>`;
+      <p class="lede">Now it is your turn. Write the full solution of both exercises by hand: Given, Required, Solution and Answer, with units on every line. Scan or photograph every page, then combine them into <b>one single PDF file</b> with Exercise 1 first and Exercise 2 after it. Your teacher checks these by hand, so neatness and clear reasoning count.</p>`;
     n.exercises.forEach((e, k) => {
       html += `<section class="ex" id="ex_${e.id}"><header><span>Exercise ${k + 1}</span></header><div class="in">
         <div class="probbox" style="font-size:19px">${tx(e.text)}</div>
