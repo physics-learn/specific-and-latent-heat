@@ -391,7 +391,8 @@ window.App = (() => {
     let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${esc(c.sub)}</span></div><h2>${esc(c.sub)}</h2>`;
     html += rulesCard(false);
     if (st.attempts.length) html += `<div class="card"><div class="mono">Your attempts</div>${st.attempts.map((a, k) => `<div style="margin-top:6px">Attempt ${k + 1}: <b>${fmtScore(a.score)} / 10</b></div>`).join('')}<div style="margin-top:6px" class="note">The higher attempt counts as your grade.</div></div>`;
-    if (st.masteryPassed && st.concluded) html += `<div class="callout"><b>Mastery Pass complete.</b> The next part is open.</div>`;
+    if (st.bypassed) html += `<div class="callout"><b>This Concept Check was bypassed by your teacher.</b> Your score for it is recorded as 0, and the next part is open.</div>`;
+    else if (st.masteryPassed && st.concluded) html += `<div class="callout"><b>Mastery Pass complete.</b> The next part is open.</div>`;
     else if (st.concluded) html += `<div class="callout"><b>Your graded attempts are finished.</b></div>`;
     html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
     if (r.reveal) html += revealHTML(n, r.reveal);
