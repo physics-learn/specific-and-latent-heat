@@ -23,34 +23,37 @@ window.DnD = function (root, opts) {
     const t = el.closest('.tray'); if (t && root.contains(t)) return t;
     return null;
   }
+  function clearOver() { root.querySelectorAll('.slot.over').forEach(s => s.classList.remove('over')); }
+  function onMove(e) {
+    const d = drag; if (!d || (d.id != null && e.pointerId !== d.id)) return;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 7) {
+      d.moved = true; const g = d.chip.cloneNode(true); g.className = 'chip dragghost'; g.style.width = d.chip.offsetWidth + 'px'; g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+      document.body.appendChild(g); d.ghost = g; d.chip.classList.add('drag');
+    }
+    if (d.moved) {
+      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+      clearOver(); const t = targetAt(e.clientX, e.clientY); if (t && t.classList.contains('slot')) t.classList.add('over');
+    }
+  }
+  function finish(e, cancel) {
+    const d = drag; if (!d) return; drag = null;
+    document.removeEventListener('pointermove', onMove, true); document.removeEventListener('pointerup', onUp, true); document.removeEventListener('pointercancel', onCancel, true);
+    window.removeEventListener('blur', onCancel); document.removeEventListener('visibilitychange', onCancel);
+    clearOver(); if (d.ghost) d.ghost.remove(); d.chip.classList.remove('drag');
+    if (cancel || locked) return;
+    if (d.moved) place(d.chip, targetAt(e.clientX, e.clientY));
+    else { const chip = d.chip; if (sel === chip) { chip.classList.remove('sel'); sel = null; } else { if (sel) sel.classList.remove('sel'); sel = chip; chip.classList.add('sel'); } }
+  }
+  const onUp = e => finish(e, false), onCancel = e => finish(e || {}, true);
   function bindChip(chip) {
     chip.tabIndex = 0;
     chip.addEventListener('pointerdown', e => {
       if (locked || e.button > 0) return;
+      if (drag) finish({}, true);
       drag = { chip, sx: e.clientX, sy: e.clientY, moved: false, ghost: null, id: e.pointerId };
-      chip.setPointerCapture && chip.setPointerCapture(e.pointerId);
+      document.addEventListener('pointermove', onMove, true); document.addEventListener('pointerup', onUp, true); document.addEventListener('pointercancel', onCancel, true);
+      window.addEventListener('blur', onCancel); document.addEventListener('visibilitychange', onCancel);
     });
-    chip.addEventListener('pointermove', e => {
-      if (!drag || drag.chip !== chip) return;
-      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 7) {
-        drag.moved = true; const g = chip.cloneNode(true); g.className = 'chip dragghost'; g.style.width = chip.offsetWidth + 'px'; document.body.appendChild(g); drag.ghost = g; chip.classList.add('drag');
-      }
-      if (drag.moved) {
-        drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
-        root.querySelectorAll('.slot').forEach(s => s.classList.remove('over'));
-        const t = targetAt(e.clientX, e.clientY); if (t && t.classList.contains('slot')) t.classList.add('over');
-      }
-    });
-    const end = e => {
-      if (!drag || drag.chip !== chip) return;
-      const d = drag; drag = null;
-      root.querySelectorAll('.slot').forEach(s => s.classList.remove('over'));
-      if (d.ghost) d.ghost.remove(); chip.classList.remove('drag');
-      if (e.type === 'pointercancel') return;
-      if (d.moved) { place(chip, targetAt(e.clientX, e.clientY)); }
-      else { if (sel === chip) { chip.classList.remove('sel'); sel = null; } else { if (sel) sel.classList.remove('sel'); sel = chip; chip.classList.add('sel'); } }
-    };
-    chip.addEventListener('pointerup', end); chip.addEventListener('pointercancel', end);
     chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (sel) sel.classList.remove('sel'); sel = chip; chip.classList.add('sel'); } });
   }
   function bindTarget(t) {
@@ -61,9 +64,12 @@ window.DnD = function (root, opts) {
   chips().forEach(bindChip);
   root.querySelectorAll('.slot,.tray').forEach(bindTarget);
   return {
-    chips, lock() { locked = true; root.classList.add('is-locked'); },
+    chips, lock() { finish({}, true); locked = true; root.classList.add('is-locked'); }, destroy() { finish({}, true); },
     slotIds() { const o = {}; root.querySelectorAll('.slot').forEach(s => { o[s.dataset.slot] = Array.from(s.querySelectorAll(':scope > .chip')).map(c => c.dataset.id); }); return o; },
     mark(map) { root.querySelectorAll('.slot').forEach(s => { s.classList.toggle('bad', map && map[s.dataset.slot] === false); }); },
     fill(map) { Object.keys(map).forEach(sid => { const s = root.querySelector('.slot[data-slot="' + sid + '"]'); (map[sid] || []).forEach(cid => { const c = root.querySelector('.chip[data-id="' + cid + '"]'); if (s && c) place(c, s); }); }); }
   };
 };
+
+// Remove any drag preview left on screen (for example after a question changes mid-drag).
+window.DnD.sweep = () => { document.querySelectorAll('.dragghost').forEach(g => g.remove()); document.querySelectorAll('.chip.drag').forEach(c => c.classList.remove('drag')); };
