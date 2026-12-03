@@ -1,5 +1,5 @@
 window.API = (() => {
-  let token = null, lost = () => {};
+  let token = null, lost = () => {}, closedF = () => {};
   async function post(body) {
     const r = await fetch(CFG.API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     return r.json();
@@ -12,7 +12,8 @@ window.API = (() => {
     }
     if (err) return { ok: false, error: 'network', msg: 'No connection to the lesson server. Check your internet and try again.' };
     if (out && out.error === 'session') { lost(); }
+    if (out && out.error === 'closed' && action !== 'login') { closedF(out.msg); }
     return out;
   }
-  return { call, setToken: t => { token = t; }, getToken: () => token, onLost: f => { lost = f; } };
+  return { call, setToken: t => { token = t; }, getToken: () => token, onLost: f => { lost = f; }, onClosed: f => { closedF = f; } };
 })();
