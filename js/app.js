@@ -29,13 +29,14 @@ window.App = (() => {
   /* ---------- boot & auth ---------- */
   async function boot() {
     API.onLost(() => forceSignOut('Your session ended. Please sign in again.'));
+    API.onClosed(() => forceSignOut(''));
     const tok = localStorage.getItem('heat_token');
     if (tok) {
       API.setToken(tok); root().innerHTML = '<div class="spin"></div>';
       const r = await API.call('resume');
       if (r && r.ok) return begin(r);
       localStorage.removeItem('heat_token'); API.setToken(null);
-      S.authMsg = r && r.error === 'network' ? r.msg : 'Please sign in again.';
+      S.authMsg = r && r.error === 'network' ? r.msg : (r && r.error === 'closed' ? '' : 'Please sign in again.');
     }
     viewAuth();
   }
@@ -51,6 +52,11 @@ window.App = (() => {
       <div id="gbox"></div></div></div>`;
     S.authMsg = '';
     if (CFG.DEV) { $('#gbox').innerHTML = `<div class="field"><span>Test sign-in (development only)</span><input id="devem" value="student@example.com"></div><div class="field"><span>Name</span><input id="devnm" value="Test Student"></div><button class="btn big" id="devgo">Sign in</button>`; $('#devgo').onclick = () => onCredential({ credential: 'dev:' + $('#devem').value + '|' + $('#devnm').value }); return; }
+    S.wantBtn = false; checkOpen();
+  }
+  async function checkOpen() {
+    const r = await API.call('status');
+    if (r && r.ok && r.open === false) { const b = $('#gbox'); if (b) b.innerHTML = `<div class="callout" role="alert"><b>This lesson link is now closed.</b><br>${esc(r.msg || '')}</div>`; return; }
     S.wantBtn = true; if (window.__gsi) mountGoogle();
   }
   function mountGoogle() {
@@ -91,6 +97,7 @@ window.App = (() => {
     clearInterval(S.hb); S.hb = setInterval(heartbeat, 30000);
     shell();
     if (S.st.active) return viewCheck(LESSON.find(n => n.id === S.st.active.checkId), true);
+    if (finishedAll()) return viewStudyList();
     if (!S.st.choice) return viewChoice();
     goCurrent();
   }
@@ -134,7 +141,7 @@ window.App = (() => {
         <button class="btn ghost sm" id="mapbtn">Map</button><button class="btn ghost sm" id="outbtn">Sign out</button></div>
         <div class="curvebar" id="curvebar"></div></header><main id="main"></main><div id="dockhost"></div>`;
     $('#who').innerHTML = `${esc(S.student.name)}<br><span class="mono" style="font-size:10px">${esc(S.student.section)}</span>`;
-    $('#mapbtn').onclick = () => viewHome();
+    $('#mapbtn').onclick = () => (finishedAll() ? viewStudyList() : viewHome());
     $('#outbtn').onclick = () => modal('<h3>Sign out?</h3><p>Your progress is saved. You will need to sign in with Google again.</p>', [{ t: 'Sign out', f: () => signOut('manual') }, { t: 'Stay', ghost: true }]);
     renderStrike(); renderCurve();
   }
@@ -186,6 +193,7 @@ window.App = (() => {
     $('#c2').onclick = async () => { await API.call('choose', { choice: 'continue' }); S.st.choice = 'continue'; goCurrent(); };
   }
   function viewHome() {
+    if (finishedAll()) return viewStudyList();
     S.cur = null; const u = S.st.u;
     const groups = {}; LESSON.forEach((n, i) => { (groups[n.part] = groups[n.part] || []).push([n, i]); });
     let html = `<div class="wrap wide"><div class="kicker"><b>Lesson map</b><span>${esc(S.student.section)}</span></div><h2 style="margin:10px 0 6px">Your lesson, stage by stage</h2>
@@ -207,6 +215,41 @@ window.App = (() => {
     $('#resume').onclick = goCurrent; $('#rev').onclick = () => viewReview(0, false);
     document.querySelectorAll('.mrow').forEach(b => { b.onclick = () => go(b.dataset.id); });
   }
+  /* ---------- study mode: shown once the whole lesson is finished (read only) ---------- */
+  function finishedAll() { return !!(S.st && S.st.u >= LESSON.length && !S.st.active); }
+  function studyItems() { return REVIEW.concat(LESSON.filter(n => n.kind === 'screen')); }
+  function viewStudyList() {
+    S.cur = { part: 'S' };
+    const items = studyItems(); const groups = {};
+    items.forEach((n, i) => { (groups[n.part] = groups[n.part] || []).push([n, i]); });
+    let html = `<div class="wrap wide"><div class="kicker"><b>Study mode</b><span>${esc(S.student.section)}</span></div>
+      <h1 style="margin:12px 0 10px">Welcome back, ${esc(S.student.name.split(' ')[0])}.</h1>
+      <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2);max-width:36em">You have finished this lesson, so everything is open to read again. There are no timers, no concept checks and nothing to submit here.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="st0">Start from the beginning</button><button class="btn ghost" id="stsum">See my summary</button></div>`;
+    ['R', 'p1', 'p2', 'p3', 'p4'].forEach(pk => {
+      if (!groups[pk]) return;
+      html += `<div class="parthead">${PARTS[pk][0]} · ${PARTS[pk][1]}</div><div class="map">`;
+      groups[pk].forEach(([n, i]) => { html += `<button class="mrow done" data-i="${i}"><span class="s">${i + 1}</span><span class="tt"><small>read</small>${tx(n.title)}</span><span class="sc"></span></button>`; });
+      html += '</div>';
+    });
+    html += '</div>';
+    main(html);
+    $('#st0').onclick = () => viewStudy(0); $('#stsum').onclick = viewDone;
+    document.querySelectorAll('.mrow').forEach(b => { b.onclick = () => viewStudy(Number(b.dataset.i)); });
+  }
+  function viewStudy(i) {
+    S.cur = { part: 'S' }; const items = studyItems(); const n = items[i];
+    if (!n) return viewStudyList();
+    const kick = `<div class="kicker"><b>${PARTS[n.part][0]}</b><span>${PARTS[n.part][1]}</span><span>${i + 1} of ${items.length}</span></div>`;
+    let inner;
+    if (n.walk) inner = `<div class="probbox">${tx(n.walk.problem)}<span class="ref">Reference: ${esc(n.walk.ref)}</span></div><div class="walk" id="walk">${n.walk.steps.map(t => `<div class="ln">${t}</div>`).join('')}</div>`;
+    else inner = `<div class="${n.fig ? 'grid2 fig' : ''}"><div class="body">${n.body}</div>${n.fig ? `<div>${figureHTML(n.fig)}</div>` : ''}</div>`;
+    main(`<div class="wrap"><div class="stack">${kick}<h2>${tx(n.title)}</h2><div class="teacher"><div class="mark">T</div><div class="say"><small>Your teacher says</small>${tx(n.voice)}</div></div>${inner}</div></div>`);
+    if (n.fig) bindFigure(n.fig);
+    setDock(`<button class="btn ghost sm" id="sb" ${i ? '' : 'disabled'}>Back</button><div class="lbl">${i + 1} / ${items.length}</div><div class="meter"><i style="width:${((i + 1) / items.length) * 100}%"></i></div><button class="btn" id="sn">${i + 1 >= items.length ? 'Back to contents' : 'Next'}</button>`);
+    $('#sb').onclick = () => viewStudy(i - 1);
+    $('#sn').onclick = () => (i + 1 < items.length ? viewStudy(i + 1) : viewStudyList());
+  }
   function viewDone() {
     S.cur = null;
     const rows = ['cc1', 'cc2', 'cc3', 'cc4'].map(id => { const c = S.st.checks[id]; return `<tr><td>${CC[id].title}</td><td>${CC[id].sub}</td><td>${c && c.attempts.length ? fmtScore(c.best) + ' / 10' : '–'}</td></tr>`; }).join('');
@@ -215,7 +258,7 @@ window.App = (() => {
       <p class="lead" style="font-family:var(--serif);font-size:21px;color:var(--ink2)">Your best attempt on each concept check is the one that counts. Your handwritten Exercises were sent to your teacher, who checks them by hand.</p>
       <table class="t"><tr><th>Check</th><th>Topic</th><th>Best score</th></tr>${rows}<tr><td colspan="2"><b>Total of best attempts</b></td><td><b>${fmtScore(total)} / 40</b></td></tr></table>
       <button class="btn ghost" id="m">Back to the map</button></div>`);
-    $('#m').onclick = viewHome;
+    $('#m').onclick = () => (finishedAll() ? viewStudyList() : viewHome());
   }
 
   /* ---------- lesson screens ---------- */
@@ -416,76 +459,69 @@ window.App = (() => {
   async function viewUpload(n) {
     const first = await API.call('enter', { nodeId: n.id });
     if (!first.ok) { toast(first.msg || 'Locked.', true); return viewHome(); }
-    const ex = (S.st.upload && S.st.upload.ex) || {}; const loc = {};
-    n.exercises.forEach(e => { loc[e.id] = { pages: ex[e.id] ? ex[e.id].pages : 0, thumbs: {}, answer: ex[e.id] ? ex[e.id].answer : '', checklist: ex[e.id] ? ex[e.id].checklist : false }; });
-    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${PARTS.p5[0]}</b><span>${PARTS.p5[1]}</span></div><h2>Solve these on paper, then upload</h2>
-      <div class="teacher"><div class="mark">T</div><div class="say"><small>Your teacher says</small>Now it is all you. Write the full solution by hand: Given, Required, Solution and Answer, with units on every line. Take a clear photo of each page. I check these myself, so neatness and reasoning count.</div></div>`;
+    const up = S.st.upload || {}; const ex = up.ex || {}; const loc = {}; const locked = !!up.submittedAt;
+    const MAXB = 10 * 1024 * 1024; let fileInfo = up.file || null;
+    n.exercises.forEach(e => { loc[e.id] = { checklist: ex[e.id] ? ex[e.id].checklist : false }; });
+    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${PARTS.p5[0]}</b><span>${PARTS.p5[1]}</span></div><h2>Solve these on paper, then upload one PDF</h2>
+      <div class="teacher"><div class="mark">T</div><div class="say"><small>Your teacher says</small>Now it is all you. Write the full solution of both exercises by hand: Given, Required, Solution and Answer, with units on every line. Scan or photograph every page, then combine them into <b>one single PDF file</b> with Exercise 1 first and Exercise 2 after it. I check these myself, so neatness and reasoning count.</div></div>`;
     n.exercises.forEach((e, k) => {
-      html += `<section class="ex" id="ex_${e.id}"><header><span>Exercise ${k + 1}</span><span class="st" id="st_${e.id}"></span></header><div class="in">
+      html += `<section class="ex" id="ex_${e.id}"><header><span>Exercise ${k + 1}</span></header><div class="in">
         <div class="probbox" style="font-size:19px">${tx(e.text)}</div>
         ${e.special ? `<div class="must"><b>Required in your Given</b>${tx(e.special)}</div>` : ''}
         <div class="mono" style="margin-top:14px">Before you upload, confirm</div>
-        ${e.checklist.map((c, j) => `<label class="chk"><input type="checkbox" data-ck="${e.id}" data-j="${j}"><span>${tx(c)}</span></label>`).join('')}
-        <label class="field"><span>Your final answer in joules (plain number)</span><input class="num-in" id="ans_${e.id}" inputmode="decimal" autocomplete="off" placeholder="type a number" value="${esc(loc[e.id].answer)}"></label>
-        <div class="mono">Photos of your handwritten solution (up to 4 pages)</div>
-        <div class="thumbs" id="th_${e.id}"></div>
-        <input type="file" accept="image/*" id="fi_${e.id}" class="hidden"></div></section>`;
+        ${e.checklist.map((c, j) => `<label class="chk"><input type="checkbox" data-ck="${e.id}" data-j="${j}"><span>${tx(c)}</span></label>`).join('')}</div></section>`;
     });
-    html += `<div class="card ink"><p style="margin:0 0 10px" id="subtxt"></p><button class="btn big" id="sub" disabled>Submit both exercises</button></div></div></div>`;
+    html += `<section class="ex" id="ex_file"><header><span>Your PDF</span><span class="st" id="st_file"></span></header><div class="in">
+      <ul class="note" style="padding-left:1.2em;margin:0 0 12px"><li>Upload <b>one PDF file only</b>: all your scanned or photographed handwritten pages for both exercises, in order.</li><li>The file must be a <b>PDF</b> and <b>not larger than 10 MB</b>. Other file types and larger files are rejected.</li><li>Uploading again before you submit replaces the earlier file.</li></ul>
+      <div id="fileinfo" class="mono"></div>
+      ${locked ? '' : '<button class="btn" id="pick">Choose PDF file</button><input type="file" accept="application/pdf,.pdf" id="fi_pdf" class="hidden">'}</div></section>`;
+    html += `<div class="card ink"><p style="margin:0 0 10px" id="subtxt"></p>${locked ? '' : '<p class="note" style="margin:0 0 10px"><b>Warning:</b> once you submit, your PDF is locked and cannot be edited anymore.</p>'}${locked ? '' : '<button class="btn big" id="sub" disabled>Submit my PDF</button>'}</div></div></div>`;
     main(html);
-    let target = { ex: null, page: 1 };
-    function thumbs(id) {
-      const box = $('#th_' + id); const L = loc[id]; let h = '';
-      for (let p = 1; p <= Math.min(4, L.pages + 1); p++) {
-        if (p <= L.pages) h += `<button class="thumb" data-t="${id}" data-p="${p}" style="${L.thumbs[p] ? `background-image:url(${L.thumbs[p]})` : 'background:#E8E1D1'}"><span>page ${p} · replace</span></button>`;
-        else h += `<button class="addpage" data-a="${id}" data-p="${p}">+ add<br>page ${p}</button>`;
-      }
-      box.innerHTML = h;
-      box.querySelectorAll('[data-t],[data-a]').forEach(b => b.onclick = () => { target = { ex: id, page: Number(b.dataset.p) }; $('#fi_' + id).click(); });
-      $('#st_' + id).textContent = L.pages ? L.pages + ' photo' + (L.pages > 1 ? 's' : '') + ' uploaded' : 'no photo yet';
+    const sizeTxt = b => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+    function showFile() {
+      $('#fileinfo').textContent = fileInfo ? 'PDF received: ' + sizeTxt(fileInfo.size) : 'No file uploaded yet.';
+      $('#st_file').textContent = fileInfo ? 'uploaded' : 'no file yet';
     }
     function refresh() {
-      const ok = n.exercises.every(e => loc[e.id].pages > 0 && String(loc[e.id].answer).trim() && loc[e.id].checklist);
+      showFile();
+      if (locked) { $('#subtxt').textContent = 'Submitted ' + up.submittedAt + '. Your submission can no longer be edited.'; return; }
+      const ok = !!fileInfo && n.exercises.every(e => loc[e.id].checklist);
       $('#sub').disabled = !ok;
-      $('#subtxt').textContent = S.st.upload && S.st.upload.submittedAt ? 'Submitted ' + S.st.upload.submittedAt + '. You can still add pages and submit again.' : ok ? 'Everything is ready. Submit when you are happy with your photos.' : 'Each exercise needs the checklist confirmed, a typed answer, and at least one photo.';
+      $('#subtxt').textContent = ok ? 'Everything is ready. Submit when you are happy with your PDF.' : 'You need both checklists confirmed and one PDF uploaded.';
     }
-    async function saveMeta(id) { await API.call('upload', { exId: id, answer: String(loc[id].answer), checklist: !!loc[id].checklist }); }
+    async function saveMeta() { for (const e of n.exercises) await API.call('upload', { exId: e.id, checklist: !!loc[e.id].checklist }); }
     n.exercises.forEach(e => {
-      thumbs(e.id);
       const cks = Array.from(document.querySelectorAll(`[data-ck="${e.id}"]`));
       if (loc[e.id].checklist) cks.forEach(c => { c.checked = true; });
-      cks.forEach(c => c.onchange = () => { loc[e.id].checklist = cks.every(x => x.checked); saveMeta(e.id); refresh(); });
-      const a = $('#ans_' + e.id); a.oninput = () => { loc[e.id].answer = a.value; refresh(); }; a.onchange = () => saveMeta(e.id);
-      $('#fi_' + e.id).onchange = async (ev) => {
-        const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
-        toast('Uploading page ' + target.page + '…');
-        try {
-          const { b64, thumb } = await compress(f);
-          const r = await API.call('upload', { exId: e.id, page: target.page, mime: 'image/jpeg', data: b64, answer: String(loc[e.id].answer), checklist: !!loc[e.id].checklist });
-          if (!r.ok) { toast(r.msg || 'Upload failed. Try again.', true); return; }
-          loc[e.id].pages = Math.max(loc[e.id].pages, target.page); loc[e.id].thumbs[target.page] = thumb; thumbs(e.id); refresh(); toast('Page uploaded.');
-        } catch (x) { toast('That photo could not be read. Try another.', true); }
-      };
+      cks.forEach(c => c.onchange = () => { loc[e.id].checklist = cks.every(x => x.checked); API.call('upload', { exId: e.id, checklist: !!loc[e.id].checklist }); refresh(); });
     });
     refresh();
-    $('#sub').onclick = async () => {
-      $('#sub').disabled = true; for (const e of n.exercises) await saveMeta(e.id);
-      const r = await API.call('uploadFinish');
-      if (!r.ok) { toast(r.msg || 'Could not submit.', true); refresh(); return; }
-      S.st = r.state; await refreshState(); modal('<h3>Submitted</h3><p>Your handwritten solutions were sent to your teacher. Well done finishing the lesson.</p>', [{ t: 'See my summary', f: viewDone }]);
+    if (locked) { document.querySelectorAll('.ex input').forEach(x => { x.disabled = true; }); return; }
+    $('#pick').onclick = () => $('#fi_pdf').click();
+    $('#fi_pdf').onchange = async (ev) => {
+      const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+      const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      if (!isPdf) { toast('Only a PDF file is accepted. Combine your pages into one PDF and try again.', true); return; }
+      if (f.size > MAXB) { toast('That file is ' + sizeTxt(f.size) + '. The limit is 10 MB. Make the PDF smaller and try again.', true); return; }
+      if (f.size < 100) { toast('That file looks empty. Choose your PDF again.', true); return; }
+      toast('Uploading your PDF…');
+      try {
+        const b64 = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(',')[1] || ''); rd.onerror = rej; rd.readAsDataURL(f); });
+        const r = await API.call('upload', { exId: 'file', mime: 'application/pdf', data: b64 });
+        if (!r.ok) { toast(r.msg || 'Upload failed. Try again.', true); return; }
+        fileInfo = { size: f.size }; refresh(); toast('PDF uploaded.');
+      } catch (x) { toast('That file could not be read. Try another.', true); }
     };
-  }
-  function compress(file) {
-    return new Promise((res, rej) => {
-      const img = new Image(); const url = URL.createObjectURL(file);
-      img.onload = () => {
-        const max = 1800, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement('canvas');
-        c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        const out = c.toDataURL('image/jpeg', 0.82); const t = document.createElement('canvas'); const ts = 160 / Math.max(c.width, c.height); t.width = Math.round(c.width * ts); t.height = Math.round(c.height * ts);
-        t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); URL.revokeObjectURL(url); res({ b64: out.split(',')[1], thumb: t.toDataURL('image/jpeg', 0.6) });
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); }; img.src = url;
-    });
+    $('#sub').onclick = () => {
+      modal('<h3>Submit your PDF?</h3><p><b>Once you submit, you cannot edit or replace anything.</b> Your PDF and your checklists will be final.</p><p class="note">Check that every page is clear and readable, and that Exercise 2 shows your hand-drawn heating curve in the Given.</p>', [
+        { t: 'Yes, submit and lock', f: async () => {
+          $('#sub').disabled = true; await saveMeta();
+          const r = await API.call('uploadFinish');
+          if (!r.ok) { toast(r.msg || 'Could not submit.', true); refresh(); return; }
+          S.st = r.state; await refreshState(); modal('<h3>Submitted</h3><p>Your PDF was sent to your teacher. It is now locked and cannot be edited. Well done finishing the lesson.</p>', [{ t: 'See my summary', f: viewDone }]);
+        } },
+        { t: 'Go back and check', ghost: true }]);
+    };
   }
   return { boot, gsiReady, S };
 })();
