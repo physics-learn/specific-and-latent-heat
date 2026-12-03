@@ -13,7 +13,9 @@ window.Widgets = (() => {
     const p = document.createElement('div'); p.className = o.stage ? 'prompt' : 'q';
     if (item.type === 'blank') {
       const parts = item.prompt.split(/\{(\d+)\}/);
-      p.innerHTML = parts.map((s, i) => i % 2 ? `<input class="blank-in" data-b="${s}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="blank ${s}">` : tx(s)).join('');
+      const bl = Object.fromEntries((item.blanks || []).map(b => [b.id, b.choices || []]));
+      const sd = (o.seed || '') + ':' + item.id;
+      p.innerHTML = parts.map((s, i) => i % 2 ? `<select class="blank-in" data-b="${s}" aria-label="blank ${s}"><option value="">choose</option>${shuffle(bl[s], sd + ':' + s).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>` : tx(s)).join('');
     } else if (item.type === 'ar') p.textContent = 'Assertion and reason: choose the best answer.';
     else p.innerHTML = tx(item.prompt);
     return p;
@@ -53,7 +55,7 @@ window.Widgets = (() => {
       }
       case 'blank': {
         const inputs = Array.from(wrap.querySelectorAll('.blank-in'));
-        inputs.forEach(i => { i.addEventListener('input', chg); });
+        inputs.forEach(i => { i.addEventListener('change', chg); });
         api = { get: () => Object.fromEntries(inputs.map(i => [i.dataset.b, i.value.trim()])), has: () => inputs.some(i => i.value.trim()), lock: () => inputs.forEach(i => { i.disabled = true; }) };
         break;
       }
@@ -105,4 +107,43 @@ window.Widgets = (() => {
     return '';
   }
   return { render, describeKey, BYID, esc, tx, shuffle, hash, rng };
+})();
+
+/* ---------- typesetting: superscripts, subscripts, fractions, spacing ---------- */
+(() => {
+  const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '−', '⁺': '+' };
+  const QUICK = /[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]|\bQ[1-9]\b|\bL[fv]\b|=\s*[A-Za-zΔ]+\/[A-Za-z]+\b|\d [A-Za-z°]|\d×|×\d/;
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function typeset(text) {
+    if (!QUICK.test(text)) return null;
+    let h = esc(text);
+    h = h.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)/g, m => '<sup>' + Array.from(m).map(c => SUP[c]).join('') + '</sup>');
+    h = h.replace(/\bQ([1-9])\b/g, 'Q<sub>$1</sub>').replace(/\bL([fv])\b/g, 'L<sub>$1</sub>');
+    h = h.replace(/(=\s*)([A-Za-zΔ]+)\/([A-Za-z]+)\b/g, '$1<math class="frac"><mfrac><mi>$2</mi><mi>$3</mi></mfrac></math>');
+    h = h.replace(/(\d) ?× ?(10<sup>)/g, '$1 × $2');                       // 3.33 × 10⁵ stays together
+    h = h.replace(/(\d) (°C|J|kg|g|K|s|m)(?![A-Za-z])/g, '$1 $2');             // number and unit never split
+    return h === esc(text) ? null : h;
+  }
+  const SKIP = 'OPTION,SELECT,TEXTAREA,INPUT,SCRIPT,STYLE,MATH,CODE';
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) return fix(root);
+    if (root.nodeType !== 1 || SKIP.indexOf(root.tagName) >= 0 || root.namespaceURI === 'http://www.w3.org/2000/svg') return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(fix);
+  }
+  function fix(n) {
+    const p = n.parentNode; if (!p || p.nodeType !== 1) return;
+    if (SKIP.indexOf(p.tagName) >= 0 || p.namespaceURI === 'http://www.w3.org/2000/svg' || p.closest('math,option,select,textarea')) return;
+    const h = typeset(n.nodeValue); if (!h) return;
+    const t = document.createElement('template'); t.innerHTML = h; p.replaceChild(t.content, n);
+  }
+  function start() {
+    walk(document.body);
+    new MutationObserver(ms => ms.forEach(m => { m.addedNodes.forEach(walk); if (m.type === 'characterData') fix(m.target); }))
+      .observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  window.Typeset = { typeset };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
