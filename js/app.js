@@ -519,15 +519,12 @@ window.App = (() => {
     if (!first.ok) { toast(first.msg || 'Locked.', true); return viewHome(); }
     const up = S.st.upload || {}; const ex = up.ex || {}; const loc = {}; const locked = !!up.submittedAt;
     const MAXB = 10 * 1024 * 1024; let fileInfo = up.file || null;
-    n.exercises.forEach(e => { loc[e.id] = { checklist: ex[e.id] ? ex[e.id].checklist : false }; });
-    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${PARTS.p5[0]}</b><span>${PARTS.p5[1]}</span></div><h2>Solve these on paper, then upload one PDF</h2>
-      <p class="lede">Now it is your turn. Write the full solution of both exercises by hand: Given, Required, Solution and Answer, with units on every line. Scan or photograph every page, then combine them into <b>one single PDF file</b> with Exercise 1 first and Exercise 2 after it. Your teacher checks these by hand, so neatness and clear reasoning count.</p>`;
+        let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${PARTS.p5[0]}</b><span>${PARTS.p5[1]}</span></div><h2>Solve these on paper, then upload one PDF</h2>
+      <p class="lede">Now it is your turn. Write the full solution of both exercises by hand: Given, Required, Solution and Answer, with units on every line. Scan or photograph every page, then combine them into <b>one single PDF file</b> with Exercise 1 first and Exercise 2 after it.</p>`;
     n.exercises.forEach((e, k) => {
       html += `<section class="ex" id="ex_${e.id}"><header><span>Exercise ${k + 1}</span></header><div class="in">
         <div class="probbox" style="font-size:19px">${tx(e.text)}</div>
-        ${e.special ? `<div class="must"><b>Required in your Given</b>${tx(e.special)}</div>` : ''}
-        <div class="mono" style="margin-top:14px">Before you upload, confirm</div>
-        ${e.checklist.map((c, j) => `<label class="chk"><input type="checkbox" data-ck="${e.id}" data-j="${j}"><span>${tx(c)}</span></label>`).join('')}</div></section>`;
+        ${e.special ? `<div class="must"><b>Required in your Given</b>${tx(e.special)}</div>` : ''}</div></section>`;
     });
     html += `<section class="ex" id="ex_file"><header><span>Your PDF</span><span class="st" id="st_file"></span></header><div class="in">
       <ul class="note" style="padding-left:1.2em;margin:0 0 12px"><li>Upload <b>one PDF file only</b>: all your scanned or photographed handwritten pages for both exercises, in order.</li><li>The file must be a <b>PDF</b> and <b>not larger than 10 MB</b>. Other file types and larger files are rejected.</li><li>Uploading again before you submit replaces the earlier file.</li></ul>
@@ -543,16 +540,10 @@ window.App = (() => {
     function refresh() {
       showFile();
       if (locked) { $('#subtxt').textContent = 'Submitted ' + up.submittedAt + '. Your submission can no longer be edited.'; return; }
-      const ok = !!fileInfo && n.exercises.every(e => loc[e.id].checklist);
+      const ok = !!fileInfo;
       $('#sub').disabled = !ok;
-      $('#subtxt').textContent = ok ? 'Everything is ready. Submit when you are happy with your PDF.' : 'You need both checklists confirmed and one PDF uploaded.';
+      $('#subtxt').textContent = ok ? 'Everything is ready. Submit when you are happy with your PDF.' : 'Upload one PDF to be able to submit.';
     }
-    async function saveMeta() { for (const e of n.exercises) await API.call('upload', { exId: e.id, checklist: !!loc[e.id].checklist }); }
-    n.exercises.forEach(e => {
-      const cks = Array.from(document.querySelectorAll(`[data-ck="${e.id}"]`));
-      if (loc[e.id].checklist) cks.forEach(c => { c.checked = true; });
-      cks.forEach(c => c.onchange = () => { loc[e.id].checklist = cks.every(x => x.checked); API.call('upload', { exId: e.id, checklist: !!loc[e.id].checklist }); refresh(); });
-    });
     refresh();
     if (locked) { document.querySelectorAll('.ex input').forEach(x => { x.disabled = true; }); return; }
     $('#pick').onclick = () => $('#fi_pdf').click();
@@ -571,9 +562,9 @@ window.App = (() => {
       } catch (x) { toast('That file could not be read. Try another.', true); }
     };
     $('#sub').onclick = () => {
-      modal('<h3>Submit your PDF?</h3><p><b>Once you submit, you cannot edit or replace anything.</b> Your PDF and your checklists will be final.</p><p class="note">Check that every page is clear and readable, and that Exercise 2 shows your hand-drawn heating curve in the Given.</p>', [
+      modal('<h3>Submit your PDF?</h3><p><b>Once you submit, you cannot edit or replace anything.</b> Your PDF will be final.</p><p class="note">Check that every page is clear and readable, and that Exercise 2 shows your hand-drawn heating curve in the Given.</p>', [
         { t: 'Yes, submit and lock', f: async () => {
-          $('#sub').disabled = true; await saveMeta();
+          $('#sub').disabled = true;
           const r = await API.call('uploadFinish');
           if (!r.ok) { toast(r.msg || 'Could not submit.', true); refresh(); return; }
           S.st = r.state; await refreshState(); modal('<h3>Submitted</h3><p>Your PDF was sent to your teacher. It is now locked and cannot be edited. Well done finishing the lesson.</p>', [{ t: 'See my summary', f: viewDone }]);
