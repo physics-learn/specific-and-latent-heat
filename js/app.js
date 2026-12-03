@@ -393,7 +393,7 @@ window.App = (() => {
     let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${esc(c.sub)}</span></div><h2>${esc(c.sub)}</h2>`;
     html += `<div class="card ink"><p style="margin-top:0"><b>5 questions, 10 points.</b> One question at a time, each with its own countdown.</p><ul class="note" style="padding-left:1.2em;margin:0"><li>The clock keeps running if you switch tabs or refresh.</li><li>A question you do not lock in before time runs out scores zero.</li><li>Only correctness counts. Answering faster earns no extra points.</li></ul></div>${DIFF_TABLE}`;
     if (st.attempts.length) html += `<div class="card"><div class="mono">Your attempts</div>${st.attempts.map((a, k) => `<div style="margin-top:6px">Attempt ${k + 1}: <b>${fmtScore(a.score)} / 10</b></div>`).join('')}<div style="margin-top:6px" class="note">The higher attempt counts as your grade.</div></div>`;
-    if (st.masteryPassed && st.concluded) html += `<div class="callout"><b>Mastery pass complete.</b> The next part is open.</div>`;
+    if (st.masteryPassed && st.concluded) html += `<div class="callout"><b>Mastery Pass complete.</b> The next part is open.</div>`;
     else if (st.concluded) html += MASTERY_NOTE;
     html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
     if (r.reveal) html += revealHTML(n, r.reveal);
@@ -403,11 +403,11 @@ window.App = (() => {
     const i = idxOf(n.id);
     if (st.masteryPassed && st.concluded) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
     else if (!st.concluded) { delayBtn(add(st.attempts.length ? 'Start second attempt' : 'Start attempt 1', () => startCheck(n, 'graded')), st.attempts.length ? 6 : 10, st.attempts.length ? 'Start second attempt' : 'Start attempt 1'); if (st.attempts.length) add('Skip the second attempt and see the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
-    else delayBtn(add('Start the mastery pass', () => startCheck(n, 'mastery')), 8, 'Start the mastery pass');
+    else delayBtn(add('Start the Mastery Pass', () => startCheck(n, 'mastery')), 8, 'Start the Mastery Pass');
     add('Back to the map', viewHome, true);
   }
   const DIFF_TABLE = `<div class="card"><p style="margin:0"><b>Concept Check attempt:</b> it is graded, so it earns your score, and you get two attempts with your best one counting. <b>Mastery Pass:</b> it is not scored and only unlocks the next part, and you must answer all 5 questions correctly.</p></div>`;
-  const MASTERY_NOTE = `<div class="must"><b>Mastery pass required</b>To open the next part you must answer <b>all 5 questions correctly</b> in the mastery pass. It has the same format and the same time limits as your graded attempts. Its score is not recorded and never replaces your best score. If any answer is wrong, you can try again as many times as you need.</div>`;
+  const MASTERY_NOTE = `<div class="must"><b>Mastery Pass required</b>To open the next part you must answer <b>all 5 questions correctly</b> in the Mastery Pass. It has the same format and the same time limits as your graded attempts. Its score is not recorded and never replaces your best score. If any answer is wrong, you can try again as many times as you need.</div>`;
   function delayBtn(b, secs, label) {
     b.disabled = true; let left = secs; const upd = () => { b.textContent = left > 0 ? label + ' (' + left + ' s)' : label; }; upd();
     const t = every(() => { left--; if (left <= 0) { clearInterval(t); b.disabled = false; } upd(); }, 1000);
@@ -434,7 +434,7 @@ window.App = (() => {
     let widget = null, deadline = 0, total = 1, locking = false, curQ = null;
     function showItem(c) {
       DnD.sweep(); curQ = c; locking = false; const item = Widgets.BYID[c.qid];
-      $('#qlbl', stage).textContent = n ? CC[n.id].title + (mode === 'mastery' ? ' · mastery pass (not scored)' : ' · graded attempt') : '';
+      $('#qlbl', stage).textContent = n ? CC[n.id].title + (mode === 'mastery' ? ' · Mastery Pass (not scored)' : ' · graded attempt') : '';
       $('#qno', stage).textContent = `Question ${c.idx + 1} of ${c.total}` + (mode === 'mastery' ? ' · not recorded' : ' · counts toward your score');
       $('#hint', stage).textContent = mode === 'mastery' ? 'All five must be correct to open the next part.' : 'Answers stay hidden until your attempts are done.';
       widget = Widgets.render(item, $('#qhost', stage), { seed: S.seed + c.idx, stage: true, onChange: () => { $('#lock', stage).disabled = locking || !widget.has(); } });
@@ -463,12 +463,12 @@ window.App = (() => {
   function finished(n, r) {
     n = n || LESSON.find(x => x.id === r.checkId); S.st.active = null;
     const c = CC[n.id]; const i = idxOf(n.id);
-    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${r.mode === 'mastery' ? 'mastery pass (not scored)' : 'graded attempt ' + r.attemptNo}</span></div>`;
+    let html = `<div class="wrap"><div class="stack"><div class="kicker"><b>${c.title}</b><span>${r.mode === 'mastery' ? 'Mastery Pass (not scored)' : 'graded attempt ' + r.attemptNo}</span></div>`;
     if (r.mode === 'graded') {
       html += `<div class="score">${fmtScore(r.score)}<small> / ${r.max}</small></div>`;
-      if (r.perfect) html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Perfect. That counts as your mastery pass, so the next part is open.</p>`;
+      if (r.perfect) html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Perfect. That counts as your Mastery Pass, so the next part is open.</p>`;
       else if (!r.concluded) html += `<p class="lead" style="font-family:var(--serif);font-size:22px">The correct answers stay hidden for now. Do you want a second attempt? The higher of your two scores is the one that counts.</p>`;
-      else html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Your best score is <b>${fmtScore(r.best)} / 10</b>. Study the answers below, then take the mastery pass.</p>${MASTERY_NOTE}`;
+      else html += `<p class="lead" style="font-family:var(--serif);font-size:22px">Your best score is <b>${fmtScore(r.best)} / 10</b>. Study the answers below, then take the Mastery Pass.</p>${MASTERY_NOTE}`;
       html += `<div id="acts" style="display:flex;gap:10px;flex-wrap:wrap"></div>`;
       if (r.reveal) html += revealHTML(n, r.reveal);
     } else {
@@ -486,7 +486,7 @@ window.App = (() => {
     if (r.mode === 'graded') {
       if (!r.concluded) { delayBtn(add('Yes, second attempt', () => startCheck(n, 'graded')), 5, 'Yes, second attempt'); add('No, show me the answers', async () => { const x = await API.call('checkDecline', { checkId: n.id }); if (x.ok) { S.st = x.state; viewCheck(n); } }, true); }
       else if (r.perfect) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
-      else delayBtn(add('Start the mastery pass', () => startCheck(n, 'mastery')), 8, 'Start the mastery pass');
+      else delayBtn(add('Start the Mastery Pass', () => startCheck(n, 'mastery')), 8, 'Start the Mastery Pass');
     } else if (r.passed) add('Continue', () => (i + 1 >= LESSON.length ? viewDone() : go(LESSON[i + 1].id)));
     else delayBtn(add('Try again', () => startCheck(n, 'mastery')), 5, 'Try again');
     add('Back to the map', viewHome, true);
