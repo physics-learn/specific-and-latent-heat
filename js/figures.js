@@ -88,6 +88,33 @@ window.FIG = (() => {
       ${T(86, y0 + (down ? -12 : 20), 'start ' + o.ti, { s: 11, w: 600 })}${T(350, y1 + (down ? 22 : -12), 'end ' + o.tf, { a: 'end', s: 11, w: 600 })}
       ${T(224, 244, 'sketch the stages yourself', { a: 'middle', s: 10, c: 'var(--ink2)' })}`);
   }
+  // Heating and cooling curves of Guided Examples 3 and 4 (as on the class slides, not to scale). Larger lettering for phones.
+  const sb = t => `<tspan font-size="9" dy="3">${t}</tspan><tspan dy="-3">&#8203;</tspan>`;
+  const seg = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${y1 === y2 ? C.cold : C.hot}" stroke-width="4" stroke-linecap="round"/>`;
+  const tag = (x, y, eq, what, col) => T(x, y, eq, { a: 'middle', c: col, s: 12.5, w: 600 }) + T(x, y + 14, what, { a: 'middle', c: 'var(--ink2)', s: 11.5 });
+  const lead = (x1, y1, x2, y2, col) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="1"/>`;
+  const frame = (h, xl, ticks) => `<line x1="78" y1="${h - 24}" x2="78" y2="20" stroke="${C.ink}" stroke-width="1.6"/><line x1="78" y1="${h - 24}" x2="362" y2="${h - 24}" stroke="${C.ink}" stroke-width="1.6"/>
+    ${T(84, 18, 'T (°C)', { c: 'var(--ink2)', s: 12 })}${T(362, h - 6, xl, { a: 'end', c: 'var(--ink2)', s: 11 })}
+    ${ticks.map(([y, label, x2]) => `<line x1="78" y1="${y}" x2="${x2}" y2="${y}" stroke="${C.rule}" stroke-dasharray="3 4"/>${T(73, y + 4, label, { a: 'end', s: 11.5 })}`).join('')}`;
+  const dot = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="var(--ink)"/>`;
+  function ge3curve() {
+    const hot = 'var(--hot)', cold = 'var(--cold)';
+    return `<svg viewBox="0 0 368 290" role="img" aria-label="Heating curve from ice at −10.0 °C to steam at 110 °C">${frame(290, 'Heat added (not to scale)', [[56, 'T' + sb('f') + ' = 110', 342], [76, '100', 222], [216, '0', 118], [236, 'T' + sb('i') + ' = −10.0', 88]])}
+      ${seg(88, 236, 118, 216)}${seg(118, 216, 158, 216)}${seg(158, 216, 222, 76)}${seg(222, 76, 298, 76)}${seg(298, 76, 342, 56)}${dot(88, 236)}${dot(342, 56)}
+      ${lead(106, 227, 142, 238, hot)}${tag(193, 241, 'Q' + sb('1') + ' = mc' + sb('ice') + 'ΔT', 'ice warms', hot)}
+      ${lead(134, 191, 134, 212, cold)}${tag(131, 171, 'Q' + sb('2') + ' = mL' + sb('f'), 'ice melts', cold)}
+      ${lead(188, 154, 202, 154, hot)}${tag(251, 153, 'Q' + sb('3') + ' = mc' + sb('w') + 'ΔT', 'water warms', hot)}
+      ${tag(260, 94, 'Q' + sb('4') + ' = mL' + sb('v'), 'water boils', cold)}
+      ${lead(322, 68, 322, 108, hot)}${tag(320, 121, 'Q' + sb('5') + ' = mc' + sb('s') + 'ΔT', 'steam warms', hot)}</svg>`;
+  }
+  function ge4curve() {
+    const hot = 'var(--hot)', cold = 'var(--cold)';
+    return `<svg viewBox="0 0 368 262" role="img" aria-label="Cooling curve from water at 20.0 °C to ice at −8.00 °C">${frame(262, 'Heat removed (not to scale)', [[80, 'T' + sb('i') + ' = 20.0', 88], [164, '0', 170], [198, 'T' + sb('f') + ' = −8.00', 344]])}
+      ${seg(88, 80, 170, 164)}${seg(170, 164, 262, 164)}${seg(262, 164, 344, 198)}${dot(88, 80)}${dot(344, 198)}
+      ${lead(148, 83, 148, 140, hot)}${tag(172, 62, 'Q' + sb('1') + ' = mc' + sb('w') + 'ΔT', 'water cools', hot)}
+      ${tag(216, 136, 'Q' + sb('2') + ' = −mL' + sb('f'), 'water freezes', cold)}
+      ${lead(318, 143, 318, 185, hot)}${tag(314, 122, 'Q' + sb('3') + ' = mc' + sb('ice') + 'ΔT', 'ice cools', hot)}</svg>`;
+  }
   const stageInfo = {
     A: ['A · Ice warms', 'Temperature changes (slanted): Q = m c ΔT with the c of ice, 2090 J/(kg·°C).'],
     B: ['B · Ice melts at 0 °C', 'Temperature fixed (flat): Q = m L<sub>f</sub> with L<sub>f</sub> = 3.33 × 10⁵ J/kg.'],
@@ -96,6 +123,6 @@ window.FIG = (() => {
     E: ['E · Steam warms', 'Temperature changes (slanted): Q = m c ΔT with the c of steam, 2010 J/(kg·°C).']
   };
   const caps = { curveQual: 'Temperature against heat added, qualitative', phases: 'Phase changes: red absorbs, blue releases', particles: 'Particles during warming and during a phase change', beaker: 'Ice melting while the thermometer stays at 0 °C', roadmap: 'Heating curve of water (not to scale)', stair: 'The staircase: one step per stage', reverse: 'Cooling and freezing: a staircase going down', curve5: 'Heating curve of water (not to scale)' };
-  return { curveQual, curve5, roadmap, stair, reverse, phases, particles, beaker, path, stageInfo, caps,
+  return { ge3curve, ge4curve, curveQual, curve5, roadmap, stair, reverse, phases, particles, beaker, path, stageInfo, caps,
     render(key, o) { const f = this[key]; return f ? f(o) : ''; } };
 })();
