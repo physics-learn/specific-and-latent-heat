@@ -27,6 +27,7 @@ p{margin:.6em 0}
 .callout{border:1px solid var(--rule);border-radius:var(--r);background:rgba(255,255,255,.55);padding:.7em 1em;margin:.9em 0}
 .lede{font-family:var(--serif);font-size:21px;line-height:1.4;color:var(--ink2);margin:0}
 .t td:first-child{white-space:nowrap}
+.t.paths td:first-child{white-space:normal}
 sub,sup{line-height:0}
 /* ---------- buttons ---------- */
 .btn{appearance:none;border:1.5px solid var(--ink);background:var(--ink);color:var(--paper);padding:.7em 1.3em;border-radius:var(--r);cursor:pointer;font-weight:500;letter-spacing:.01em;transition:background .15s,color .15s,transform .05s}
